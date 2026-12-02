@@ -94,7 +94,7 @@ router.get("/assessments/:id/results",teachingRoles,async(req,res,next)=>{try{
  res.json({assessment:{id:assessment.id,title:assessment.title,kind:assessment.kind,maxScore:assessment.maxScore===null?null:Number(assessment.maxScore),publishedAt:assessment.publishedAt,classStream:assessment.classStream},learners});
  }catch(e){next(e);}});
 router.post("/assessments/:id/results",teachingRoles,async(req,res,next)=>{try{
- const p=z.object({results:z.array(z.object({studentId:z.string().min(1),score:z.number().min(0).optional(),achievement:z.string().trim().max(80).optional(),teacherComment:z.string().trim().max(500).optional()})).min(1).max(100)}).safeParse(req.body);
+ const p=z.object({results:z.array(z.object({studentId:z.string().min(1),score:z.number().min(0).optional(),achievement:z.string().trim().max(80).optional(),teacherComment:z.string().trim().max(500).optional()}).refine(r=>r.score!==undefined||Boolean(r.achievement?.trim())||Boolean(r.teacherComment?.trim()),{message:"Enter a score, achievement or teacher comment for each learner"})).min(1).max(100)}).safeParse(req.body);
  if(!p.success)return res.status(400).json({error:"Enter valid learner results"});
  const assessment=await prisma.assessment.findFirst({where:{id:req.params.id,classStream:{grade:{schoolId:req.user.schoolId}}}});
  if(!assessment)return res.status(404).json({error:"Assessment not found"});
