@@ -79,6 +79,17 @@ model School {
   auditLogs     AuditLog[]
   guardianInvites GuardianInvite[]
   notices       SchoolNotice[]
+  admissionSequences AdmissionSequence[]
+}
+
+model AdmissionSequence {
+  id         String @id @default(cuid())
+  schoolId   String
+  year       Int
+  lastNumber Int    @default(0)
+  school     School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, year])
 }
 
 model User {
