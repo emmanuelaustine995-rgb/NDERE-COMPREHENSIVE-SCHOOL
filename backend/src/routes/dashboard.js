@@ -1,10 +1,12 @@
 import {Router} from "express";
 import {PrismaClient,UserRole,PaymentStatus} from "@prisma/client";
 import {requireAuth,allowRoles} from "../middleware/auth.js";
+import {ensureSchoolSetup} from "../services/schoolSetup.js";
 const router=Router(),prisma=new PrismaClient();
 router.use(requireAuth,allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER));
 router.get("/",async(req,res,next)=>{try{
  const schoolId=req.user.schoolId;
+ await ensureSchoolSetup(prisma,schoolId);
  const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Nairobi",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
  const date=new Date(today+"T00:00:00.000Z");
  const staffRoles=[UserRole.DEPUTY_HEADTEACHER,UserRole.BURSAR,UserRole.TEACHER,UserRole.CLASS_TEACHER,UserRole.LIBRARIAN,UserRole.STOREKEEPER];
@@ -21,10 +23,7 @@ router.get("/",async(req,res,next)=>{try{
  ]);
  const attendanceCounts=Object.fromEntries(attendance.map(x=>[x.status,x._count._all]));
  const checks=[
-  {key:"academicYear",label:"Current academic year",done:Boolean(academicYear),target:"Create and activate the school year"},
-  {key:"grades",label:"Grades 1–9",done:grades>=9,target:"Prepare all primary and junior grades"},
-  {key:"streams",label:"Class streams",done:streams>0,target:"Add the school's actual class streams"},
-  {key:"subjects",label:"Learning areas",done:subjects>0,target:"Configure the learning areas taught"},
+  {key:"academicStructure",label:"Academic structure",done:Boolean(academicYear)&&grades>=9&&streams>=9&&subjects>0,target:"Grades 1–9, class groups, CBC learning areas and current year are prepared automatically"},
   {key:"staff",label:"Staff accounts",done:staff>0,target:"Create authorised teacher and staff accounts"},
   {key:"learners",label:"Learner register",done:learners>0,target:"Register the first learners"}
  ];
