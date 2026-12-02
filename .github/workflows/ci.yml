@@ -18,8 +18,15 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm install
+      - name: Generate Prisma client
+        run: npm run db:generate -w backend
       - name: Build frontend
         run: npm run build
+      - name: Check backend JavaScript syntax
+        run: |
+          node --check backend/src/server.js
+          node --check backend/src/routes/auth.js
+          node --check backend/src/middleware/auth.js
       - name: Validate Prisma schema
         run: npx prisma validate --schema database/schema.prisma
         env:
