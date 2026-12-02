@@ -13,7 +13,7 @@ services:
     plan: free
     region: singapore
     rootDir: .
-    buildCommand: npm install && npm run db:generate -w backend && npm run db:push -w backend
+    buildCommand: npm install --no-audit --no-fund --foreground-scripts && npm run db:generate -w backend && npm run db:push -w backend
     startCommand: npm run start -w backend
     healthCheckPath: /api/health
     autoDeployTrigger: commit
@@ -39,7 +39,7 @@ services:
     name: ndere-school-web
     runtime: static
     rootDir: .
-    buildCommand: npm install && npm run build -w frontend
+    buildCommand: npm install --no-audit --no-fund --foreground-scripts && npm run build -w frontend
     staticPublishPath: frontend/dist
     autoDeployTrigger: commit
     envVars:
