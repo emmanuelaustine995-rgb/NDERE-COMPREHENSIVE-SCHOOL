@@ -43,11 +43,15 @@ router.get("/class", reviewers, async (req, res, next) => {
     const reports = await prisma.learnerReport.findMany({ where: { classStreamId: stream.id, academicYearId: year.id, termId: term.id }, include: { student: { select: { id: true, admissionNumber: true, firstName: true, middleName: true, lastName: true } } } });
     const reportMap = new Map(reports.map(x => [x.studentId, x]));
     const learners = enrollments.map(e => {
-      const resultCount = assessments.filter(a => a.results.some(r => r.studentId === e.studentId)).length;
-      const report = reportMap.get(e.studentId) || null;
-      return { ...e.student, report, completedAssessments: resultCount, totalAssessments: assessments.length, missingAssessments: Math.max(0, assessments.length - resultCount) };
+      const learnerAssessments = assessments.map(a => {
+        const result = a.results.find(r => r.studentId === e.studentId);
+        return { assessmentId: a.id, title: a.title, subject: a.subject.name, kind: a.kind, score: result?.score === null || result?.score === undefined ? null : Number(result.score), achievement: result?.achievement || null, teacherComment: result?.teacherComment || null };
+      });
+      const completed = learnerAssessments.filter(x => x.score !== null || x.achievement || x.teacherComment).length;
+      return { ...e.student, report: reportMap.get(e.studentId) || null, assessmentResults: learnerAssessments, completedAssessments: completed, totalAssessments: assessments.length, missingAssessments: Math.max(0, assessments.length - completed) };
     });
-    res.json({ class: { id: stream.id, name: stream.name, grade: stream.grade.name, label: stream.grade.name + " · " + stream.name }, academicYear: year, term, classTeacher: classTeacher ? [classTeacher.teacherProfile.user.firstName, classTeacher.teacherProfile.user.lastName].join(" ") : null, assessments: assessments.map(a => ({ id: a.id, title: a.title, subject: a.subject.name, kind: a.kind })), learners });
+    const school = await prisma.school.findUnique({ where: { id: req.user.schoolId }, select: { name: true, county: true } });
+    res.json({ school, class: { id: stream.id, name: stream.name, grade: stream.grade.name, label: stream.grade.name + " · " + stream.name }, academicYear: year, term, classTeacher: classTeacher ? [classTeacher.teacherProfile.user.firstName, classTeacher.teacherProfile.user.lastName].join(" ") : null, assessments: assessments.map(a => ({ id: a.id, title: a.title, subject: a.subject.name, kind: a.kind })), learners });
   } catch (error) { next(error); }
 });
 
