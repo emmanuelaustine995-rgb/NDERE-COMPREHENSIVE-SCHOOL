@@ -161,6 +161,7 @@ model ClassStream {
   attendance  Attendance[]
   assessments Assessment[]
   assignments TeacherAssignment[]
+  timetableEntries TimetableEntry[]
 
   @@unique([gradeId, name])
 }
@@ -177,6 +178,7 @@ model AcademicYear {
   enrollments Enrollment[]
   assessments Assessment[]
   assignments TeacherAssignment[]
+  timetableEntries TimetableEntry[]
 
   @@unique([schoolId, name])
 }
@@ -227,6 +229,7 @@ model TeacherProfile {
   qualification  String?
   user           User                @relation(fields: [userId], references: [id])
   assignments    TeacherAssignment[]
+  timetableEntries TimetableEntry[]
 }
 
 model TeacherAssignment {
@@ -351,4 +354,23 @@ model AuditLog {
 
   @@index([schoolId, createdAt])
   @@index([entityType, entityId])
+}
+
+model TimetableEntry {
+  id               String         @id @default(cuid())
+  classStreamId    String
+  subjectId        String
+  teacherProfileId String?
+  academicYearId   String
+  dayOfWeek        Int
+  startTime        String
+  endTime          String
+  room             String?
+  classStream      ClassStream    @relation(fields: [classStreamId], references: [id])
+  subject          Subject        @relation(fields: [subjectId], references: [id])
+  teacherProfile   TeacherProfile? @relation(fields: [teacherProfileId], references: [id])
+  academicYear     AcademicYear   @relation(fields: [academicYearId], references: [id])
+
+  @@index([classStreamId, academicYearId, dayOfWeek])
+  @@index([teacherProfileId, academicYearId, dayOfWeek])
 }
