@@ -2,7 +2,7 @@ databases:
   - name: ndere-school-db
     databaseName: ndere_school
     user: ndere_app
-    plan: basic-256mb
+    plan: free
     region: singapore
     postgresMajorVersion: "16"
 
@@ -10,13 +10,13 @@ services:
   - type: web
     name: ndere-school-api
     runtime: node
-    plan: starter
+    plan: free
     region: singapore
     rootDir: .
     buildCommand: npm install && npm run db:generate -w backend
     startCommand: npm run start -w backend
     healthCheckPath: /api/health
-    autoDeploy: true
+    autoDeployTrigger: commit
     envVars:
       - key: NODE_ENV
         value: production
@@ -37,7 +37,7 @@ services:
     rootDir: .
     buildCommand: npm install && npm run build -w frontend
     staticPublishPath: frontend/dist
-    autoDeploy: true
+    autoDeployTrigger: commit
     routes:
       - type: rewrite
         source: /*
