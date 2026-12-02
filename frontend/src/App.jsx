@@ -3,7 +3,7 @@ import { LayoutDashboard, Users, GraduationCap, Wallet, ClipboardCheck, Calendar
 
 const nav = [
   ["Overview",LayoutDashboard,"MAIN"],["Students",Users],["Academics",GraduationCap],["Attendance",ClipboardCheck],["Assessments",FileText],["Finance",Wallet],
-  ["Teachers & Staff",UserRound,"SCHOOL"],["My Children",Users,"FAMILY"],["Timetable",CalendarDays],["Learning Resources",Library],["Reports",BarChart3],["Administration",Settings]
+  ["Teachers & Staff",UserRound,"SCHOOL"],["Guardians",Users,"SCHOOL"],["My Children",Users,"FAMILY"],["Timetable",CalendarDays],["Learning Resources",Library],["Reports",BarChart3],["Administration",Settings]
 ];
 const stats = [
   ["Enrolled learners","—","Connect learner records",Users,"blue"],
@@ -37,7 +37,7 @@ function SignIn({ onSignedIn }) {
   <label>{inviteToken?"Create password":"Password"}</label><input type="password" autoComplete={inviteToken?"new-password":"current-password"} required minLength={inviteToken?12:1} value={password} onChange={e=>setPassword(e.target.value)} placeholder={inviteToken?"At least 12 characters":"Enter your password"}/>
   {inviteToken&&<><label>Confirm password</label><input type="password" autoComplete="new-password" required minLength={12} value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} placeholder="Enter the same password again"/></> }
   {error&&<div className="auth-error" role="alert">{error}</div>}
-  <button className="auth-submit" disabled={busy}>{busy?"Signing in…":"Sign in securely"}</button>
+  <button className="auth-submit" disabled={busy}>{busy?"Please wait…":inviteToken?"Activate guardian account":"Sign in securely"}</button>
   <p className="auth-foot"><ShieldCheck size={15}/> Access is restricted to authorised school users.</p>
  </form></div>;
 }
@@ -247,6 +247,19 @@ function ReportsPage({token}){
 }
 
 
+
+function GuardiansPage({token}){
+ const [guardians,setGuardians]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[busy,setBusy]=useState(""),[links,setLinks]=useState({});
+ useEffect(()=>{let live=true;fetch(API_BASE+"/api/students?pageSize=50",{headers:{Authorization:`Bearer ${token}`}}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not load guardian records");return d;}).then(d=>{const map=new Map();(d.students||[]).forEach(s=>(s.guardians||[]).forEach(g=>{const x=g.guardian;if(x&&!map.has(x.id))map.set(x.id,{...x,learners:[]});if(x)map.get(x.id).learners.push(s.firstName+" "+s.lastName);}));if(live)setGuardians([...map.values()]);}).catch(e=>{if(live)setError(e.message);}).finally(()=>{if(live)setLoading(false);});return()=>{live=false;};},[token]);
+ async function invite(id){setBusy(id);setError("");try{const r=await fetch(API_BASE+"/api/auth/guardian-invitations",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`},body:JSON.stringify({guardianId:id})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not create invitation");setLinks(v=>({...v,[id]:d.invite.inviteUrl}));}catch(e){setError(e.message);}finally{setBusy("");}}
+ return <div className="module-page"><div className="welcome-row"><div><p className="eyebrow">FAMILY ACCESS MANAGEMENT</p><h1>Parents & guardians</h1><p className="muted">Issue private portal invitations to verified guardian contacts already linked to learners.</p></div><div className="year-pill"><ShieldCheck size={16}/>School-authorised access</div></div>
+ {error&&<div className="module-error" role="alert">{error}</div>}
+ <section className="panel"><div className="panel-heading"><div><h2>Guardian directory</h2><p>Only guardian contacts attached to the first 50 learner records are shown here.</p></div><span className="progress-label">{guardians.length} contacts</span></div>
+ {loading?<p className="empty-state">Loading guardian contacts…</p>:guardians.length===0?<p className="empty-state">No guardian contacts found. Add guardian details when registering learners.</p>:guardians.map(g=><div className="guardian-admin-row" key={g.id}><div className="guardian-avatar">{g.firstName?.[0]}{g.lastName?.[0]}</div><div className="guardian-admin-info"><strong>{g.firstName} {g.lastName}</strong><span>{g.email||"Email required"} · {g.phone}</span><small>Linked learner(s): {g.learners.join(", ")}</small></div>{g.user?<span className="status-pill">Portal active</span>:<button className="primary-action" disabled={!g.email||busy===g.id} onClick={()=>invite(g.id)}>{busy===g.id?"Creating…":"Create invitation"}</button>}
+ {links[g.id]&&<div className="invite-link"><strong>One-time invitation created</strong><a href={links[g.id]}>{links[g.id]}</a><span>Share privately with this guardian. The link expires after 48 hours and can only be used once.</span></div>}</div>)}
+ </section><div className="privacy-card"><ShieldCheck size={19}/><div><strong>Privacy reminder</strong><p>Confirm the guardian's identity and contact details before sharing an invitation. Never forward an invitation to a group chat.</p></div></div>
+ </div>;
+}
 function GuardianPortal({token,user}){
  const [children,setChildren]=useState([]),[selected,setSelected]=useState(""),[loading,setLoading]=useState(true),[error,setError]=useState("");
  useEffect(()=>{let live=true;fetch(API_BASE+"/api/guardian/children",{headers:{Authorization:`Bearer ${token}`}}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||"Unable to load linked learner records");return d;}).then(d=>{if(live){setChildren(d.children||[]);setSelected(d.children?.[0]?.id||"");}}).catch(e=>{if(live)setError(e.message);}).finally(()=>{if(live)setLoading(false);});return()=>{live=false;};},[token]);
@@ -312,11 +325,11 @@ export default function App(){
   <aside className={`sidebar ${menuOpen?"sidebar-open":""}`}>
    <div className="brand"><div className="brand-mark"><School size={25}/></div><div><strong>NDERE</strong><span>COMPREHENSIVE SCHOOL</span></div></div>
    <div className="school-switch"><i/>Public School<ChevronDown size={15}/></div>
-   <nav>{nav.filter(([label])=>user.role==="PARENT"?label==="My Children":label!=="My Children").map(([label,Icon,section])=><div key={label}>{section&&<p className="nav-section">{section}</p>}<button className={`nav-link ${active===label?"active":""}`} onClick={()=>{setActive(label);setMenuOpen(false)}}><Icon size={18}/><span>{label}</span></button></div>)}</nav>
+   <nav>{nav.filter(([label])=>user.role==="PARENT"?label==="My Children":["HEADTEACHER","DEPUTY_HEADTEACHER"].includes(user.role)?label!=="My Children":user.role==="BURSAR"?["Overview","Students","Finance","Reports"].includes(label):["Overview","Attendance","Assessments","Timetable","Learning Resources","Reports"].includes(label)).map(([label,Icon,section])=><div key={label}>{section&&<p className="nav-section">{section}</p>}<button className={`nav-link ${active===label?"active":""}`} onClick={()=>{setActive(label);setMenuOpen(false)}}><Icon size={18}/><span>{label}</span></button></div>)}</nav>
    <div className="sidebar-bottom"><div className="secure-note"><ShieldCheck size={17}/>Secure school workspace</div><button className="profile-mini profile-button" onClick={signOut} title="Sign out"><div className="avatar">{user.firstName?.[0]||"A"}</div><div><strong>{user.firstName} {user.lastName}</strong><span>{user.role?.replaceAll("_"," ")}</span></div><span className="signout-label">Sign out</span></button></div>
   </aside>
   <main className="main-area"><header className="topbar"><button className="icon-button mobile-menu" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Toggle navigation"><Menu/></button><div className="breadcrumb">School workspace <span>/</span><strong>{active}</strong></div><div className="top-actions"><div className="search-box"><Search size={16}/><input placeholder="Search school records..." aria-label="Search school records"/></div><button className="icon-button notification" aria-label="Notifications"><Bell size={19}/><i/></button><div className="top-avatar">{user.firstName?.[0]||"A"}</div></div></header>
-   <div className="page-content">{active==="My Children" && user.role==="PARENT" ? <GuardianPortal token={session} user={user}/> : active==="Students" ? <StudentsPage token={session}/> : active==="Academics" ? <AcademicsPage token={session}/> : active==="Attendance" ? <AttendancePage token={session}/> : active==="Assessments" ? <AssessmentsPage token={session} user={user}/> : active==="Teachers & Staff" ? <StaffPage token={session} user={user}/> : active==="Finance" ? <FinancePage token={session} user={user}/> : active==="Timetable" ? <TimetablePage token={session} user={user}/> : active==="Reports" ? <ReportsPage token={session}/> : <DashboardPage token={session} user={user} onNavigate={setActive}/>}
+   <div className="page-content">{active==="My Children" && user.role==="PARENT" ? <GuardianPortal token={session} user={user}/> : active==="Guardians" && ["HEADTEACHER","DEPUTY_HEADTEACHER"].includes(user.role) ? <GuardiansPage token={session}/> : active==="Students" ? <StudentsPage token={session}/> : active==="Academics" ? <AcademicsPage token={session}/> : active==="Attendance" ? <AttendancePage token={session}/> : active==="Assessments" ? <AssessmentsPage token={session} user={user}/> : active==="Teachers & Staff" ? <StaffPage token={session} user={user}/> : active==="Finance" ? <FinancePage token={session} user={user}/> : active==="Timetable" ? <TimetablePage token={session} user={user}/> : active==="Reports" ? <ReportsPage token={session}/> : <DashboardPage token={session} user={user} onNavigate={setActive}/>}
    </div>
   </main>
  </div>
