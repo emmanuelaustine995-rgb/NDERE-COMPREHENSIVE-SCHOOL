@@ -22,7 +22,7 @@ router.get("/children",async(req,res,next)=>{try{
  });
  const ids=links.map(x=>x.student.id);
  const releasedReports=ids.length?await prisma.learnerReport.findMany({where:{studentId:{in:ids},status:"RELEASED"},include:{term:{select:{name:true}},academicYear:{select:{name:true}},classStream:{include:{grade:{select:{name:true}}}}},orderBy:{releasedAt:"desc"}}):[];
- const reportResults=releasedReports.length?await prisma.assessmentResult.findMany({where:{studentId:{in:ids},assessment:{OR:releasedReports.map(r=>({classStreamId:r.classStreamId,academicYearId:r.academicYearId,termId:r.termId}))}},include:{assessment:{include:{subject:{select:{name:true}},term:{select:{name:true}},createdBy:{select:{firstName:true,lastName:true}}}}}}):[];
+ const reportResults=releasedReports.length?await prisma.assessmentResult.findMany({where:{studentId:{in:ids},assessment:{submittedAt:{not:null},OR:releasedReports.map(r=>({classStreamId:r.classStreamId,academicYearId:r.academicYearId,termId:r.termId}))}},include:{assessment:{include:{subject:{select:{name:true}},term:{select:{name:true}},createdBy:{select:{firstName:true,lastName:true}}}}}}):[];
  const [chargeTotals,paymentTotals]=ids.length?await Promise.all([
   prisma.feeCharge.groupBy({by:["studentId"],where:{studentId:{in:ids}},_sum:{amount:true}}),
   prisma.payment.groupBy({by:["studentId"],where:{studentId:{in:ids},status:PaymentStatus.CONFIRMED},_sum:{amount:true}})
