@@ -86,7 +86,7 @@ model User {
   updatedAt      DateTime        @updatedAt
   school         School          @relation(fields: [schoolId], references: [id])
   teacherProfile TeacherProfile?
-  guardianId     String?         @unique
+  guardianId     String?
   guardian       Guardian?       @relation(fields: [guardianId], references: [id])
   createdGuardianInvites GuardianInvite[] @relation("GuardianInviteCreator")
   auditLogs      AuditLog[]
@@ -94,6 +94,7 @@ model User {
   receivedPayments Payment[]     @relation("PaymentReceiver")
 
   @@index([schoolId, role])
+  @@index([guardianId])
 }
 
 model Student {
@@ -131,7 +132,7 @@ model Guardian {
   relationship String?
   createdAt   DateTime           @default(now())
   students    StudentGuardian[]
-  user        User?
+  user        User[]
   invitations GuardianInvite[]
 
   @@index([phone])
@@ -336,7 +337,7 @@ model Payment {
   method             PaymentMethod
   status             PaymentStatus @default(PENDING)
   providerReference  String?       @unique
-  receiptNumber      String?       @unique
+  receiptNumber      String?
   receiptIssuedAt    DateTime?
   payerPhone         String?
   receivedAt         DateTime?
@@ -348,6 +349,7 @@ model Payment {
   receivedBy         User?         @relation("PaymentReceiver", fields: [receivedByUserId], references: [id])
 
   @@index([studentId, status, createdAt])
+  @@index([receiptNumber])
 }
 
 model AuditLog {
