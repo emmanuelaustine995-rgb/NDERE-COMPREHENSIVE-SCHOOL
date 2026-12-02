@@ -3,7 +3,7 @@ import { LayoutDashboard, Users, GraduationCap, Wallet, ClipboardCheck, Calendar
 
 const nav = [
   ["Overview",LayoutDashboard,"MAIN"],["Students",Users],["Academics",GraduationCap],["Attendance",ClipboardCheck],["Assessments",FileText],["Finance",Wallet],
-  ["Teachers & Staff",UserRound,"SCHOOL"],["Guardians",Users,"SCHOOL"],["My Children",Users,"FAMILY"],["Timetable",CalendarDays],["Learning Resources",Library],["Reports",BarChart3],["Administration",Settings]
+  ["Teachers & Staff",UserRound,"SCHOOL"],["Notices",Bell,"SCHOOL"],["Guardians",Users,"SCHOOL"],["My Children",Users,"FAMILY"],["Timetable",CalendarDays],["Learning Resources",Library],["Reports",BarChart3],["Administration",Settings]
 ];
 const stats = [
   ["Enrolled learners","—","Connect learner records",Users,"blue"],
@@ -272,6 +272,33 @@ function GuardiansPage({token}){
  </section><div className="privacy-card"><ShieldCheck size={19}/><div><strong>Privacy reminder</strong><p>Confirm the guardian identity and email ownership before sharing an invitation. Never forward an invitation to a group chat.</p></div></div>
  </div>;
 }
+
+function NoticesPage({token,user}) {
+ const [notices,setNotices]=useState([]),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState("");
+ const [form,setForm]=useState({title:"",body:"",audience:"ALL",expiresAt:""});
+ const manager=["HEADTEACHER","DEPUTY_HEADTEACHER"].includes(user?.role);
+ const headers={Authorization:`Bearer ${token}`};
+ async function load(){setLoading(true);setError("");try{const r=await fetch(API_BASE+"/api/notices",{headers});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not load school notices");setNotices(d.notices||[]);}catch(e){setError(e.message);}finally{setLoading(false);}}
+ useEffect(()=>{load();},[token]);
+ async function publish(e){e.preventDefault();setBusy(true);setError("");setMessage("");try{const payload={...form,expiresAt:form.expiresAt?new Date(form.expiresAt).toISOString():undefined};const r=await fetch(API_BASE+"/api/notices",{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not publish notice");setMessage(d.message);setForm({title:"",body:"",audience:"ALL",expiresAt:""});await load();}catch(e){setError(e.message);}finally{setBusy(false);}}
+ async function remove(id){if(!window.confirm("Delete this notice for everyone?"))return;setBusy(true);setError("");try{const r=await fetch(API_BASE+`/api/notices/${id}`,{method:"DELETE",headers});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not delete notice");setMessage(d.message);await load();}catch(e){setError(e.message);}finally{setBusy(false);}}
+ const audienceLabel={ALL:"Everyone",STAFF:"School staff",FAMILIES:"Parents & guardians",LEADERS:"School leadership"};
+ const date=v=>new Date(v).toLocaleString("en-KE",{dateStyle:"medium",timeStyle:"short"});
+ return <div className="module-page">
+  <div className="module-title-row"><div><p className="eyebrow">SCHOOL COMMUNICATION</p><h1>Notices & announcements</h1><p className="muted">Official school updates for authorised members of the NDERE community.</p></div></div>
+  {message&&<div className="module-success">{message}</div>}{error&&<div className="module-error" role="alert">{error}</div>}
+  {manager&&<form className="module-form" onSubmit={publish}><div className="panel-heading"><div><h2>Publish a notice</h2><p>Choose who should receive this announcement.</p></div></div>
+   <div className="form-grid"><label>Notice title *<input required minLength="3" maxLength="140" value={form.title} onChange={e=>setForm({...form,title:e.target.value})} placeholder="e.g. Opening date announcement"/></label><label>Audience<select value={form.audience} onChange={e=>setForm({...form,audience:e.target.value})}><option value="ALL">Everyone</option><option value="STAFF">School staff</option><option value="FAMILIES">Parents & guardians</option><option value="LEADERS">School leadership</option></select></label><label>Expiry (optional)<input type="datetime-local" value={form.expiresAt} onChange={e=>setForm({...form,expiresAt:e.target.value})}/></label></div>
+   <label className="notice-body-label">Message *<textarea required minLength="5" maxLength="5000" rows="5" value={form.body} onChange={e=>setForm({...form,body:e.target.value})} placeholder="Write the official school announcement…"/></label>
+   <div className="form-actions"><button className="primary-action" disabled={busy}>{busy?"Publishing…":"Publish notice"}</button></div>
+  </form>}
+  <section className="panel"><div className="panel-heading"><div><h2>Latest school notices</h2><p>{notices.length} active announcement{notices.length===1?"":"s"}</p></div><button className="secondary-action" onClick={load}>Refresh</button></div>
+   {loading?<p className="empty-state">Loading notices…</p>:notices.length===0?<p className="empty-state">There are no active notices at the moment.</p>:<div className="notice-list">{notices.map(n=><article className="notice-card" key={n.id}><div className="notice-meta"><span className="status-pill">{audienceLabel[n.audience]||n.audience}</span><time>{date(n.publishedAt)}</time></div><h3>{n.title}</h3><p>{n.body}</p><div className="notice-footer"><span>Published by {n.author||"School office"}</span>{manager&&<button className="text-action danger-text" disabled={busy} onClick={()=>remove(n.id)}>Delete notice</button>}</div></article>)}</div>}
+  </section>
+  <div className="privacy-card"><ShieldCheck size={19}/><div><strong>Official communication</strong><p>Notices are scoped to this school. Parent accounts only receive announcements addressed to families or everyone.</p></div></div>
+ </div>;
+}
+
 function WorkspaceNotice({user}){return <div className="module-page"><section className="panel"><p className="eyebrow">NDERE SCHOOL WORKSPACE</p><h1>Welcome, {user.firstName}</h1><p className="muted">Your {user.role?.replaceAll("_"," ").toLowerCase()} workspace is being prepared. The school administrator will enable the relevant tools for this role.</p><div className="privacy-card"><ShieldCheck size={19}/><div><strong>Your access is protected</strong><p>You will only see school information and actions assigned to your account.</p></div></div></section></div>;}
 
 function GuardianPortal({token,user}){
@@ -341,11 +368,11 @@ export default function App(){
   <aside className={`sidebar ${menuOpen?"sidebar-open":""}`}>
    <div className="brand"><div className="brand-mark"><School size={25}/></div><div><strong>NDERE</strong><span>COMPREHENSIVE SCHOOL</span></div></div>
    <div className="school-switch"><i/>Public School<ChevronDown size={15}/></div>
-   <nav>{nav.filter(([label])=>user.role==="PARENT"?label==="My Children":["HEADTEACHER","DEPUTY_HEADTEACHER"].includes(user.role)?label!=="My Children":user.role==="BURSAR"?label==="Finance":["TEACHER","CLASS_TEACHER"].includes(user.role)?["Attendance","Assessments","Timetable","Reports"].includes(label):user.role==="LIBRARIAN"?label==="Learning Resources":user.role==="STOREKEEPER"?label==="Administration":false).map(([label,Icon,section])=><div key={label}>{section&&<p className="nav-section">{section}</p>}<button className={`nav-link ${active===label?"active":""}`} onClick={()=>{setActive(label);setMenuOpen(false)}}><Icon size={18}/><span>{label}</span></button></div>)}</nav>
+   <nav>{nav.filter(([label])=>user.role==="PARENT"?["My Children","Notices"].includes(label):["HEADTEACHER","DEPUTY_HEADTEACHER"].includes(user.role)?label!=="My Children":user.role==="BURSAR"?["Finance","Notices"].includes(label):["TEACHER","CLASS_TEACHER"].includes(user.role)?["Attendance","Assessments","Timetable","Reports","Notices"].includes(label):user.role==="LIBRARIAN"?["Learning Resources","Notices"].includes(label):user.role==="STOREKEEPER"?["Administration","Notices"].includes(label):false).map(([label,Icon,section])=><div key={label}>{section&&<p className="nav-section">{section}</p>}<button className={`nav-link ${active===label?"active":""}`} onClick={()=>{setActive(label);setMenuOpen(false)}}><Icon size={18}/><span>{label}</span></button></div>)}</nav>
    <div className="sidebar-bottom"><div className="secure-note"><ShieldCheck size={17}/>Secure school workspace</div><button className="profile-mini profile-button" onClick={signOut} title="Sign out"><div className="avatar">{user.firstName?.[0]||"A"}</div><div><strong>{user.firstName} {user.lastName}</strong><span>{user.role?.replaceAll("_"," ")}</span></div><span className="signout-label">Sign out</span></button></div>
   </aside>
   <main className="main-area"><header className="topbar"><button className="icon-button mobile-menu" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Toggle navigation"><Menu/></button><div className="breadcrumb">School workspace <span>/</span><strong>{active}</strong></div><div className="top-actions"><div className="search-box"><Search size={16}/><input placeholder="Search school records..." aria-label="Search school records"/></div><button className="icon-button notification" aria-label="Notifications"><Bell size={19}/><i/></button><div className="top-avatar">{user.firstName?.[0]||"A"}</div></div></header>
-   <div className="page-content">{active==="Role workspace" || active==="Learning Resources" || active==="Administration" ? <WorkspaceNotice user={user}/> : active==="My Children" && user.role==="PARENT" ? <GuardianPortal token={session} user={user}/> : active==="Guardians" && ["HEADTEACHER","DEPUTY_HEADTEACHER"].includes(user.role) ? <GuardiansPage token={session}/> : active==="Students" ? <StudentsPage token={session}/> : active==="Academics" ? <AcademicsPage token={session}/> : active==="Attendance" ? <AttendancePage token={session}/> : active==="Assessments" ? <AssessmentsPage token={session} user={user}/> : active==="Teachers & Staff" ? <StaffPage token={session} user={user}/> : active==="Finance" ? <FinancePage token={session} user={user}/> : active==="Timetable" ? <TimetablePage token={session} user={user}/> : active==="Reports" ? <ReportsPage token={session}/> : <DashboardPage token={session} user={user} onNavigate={setActive}/>}
+   <div className="page-content">{active==="Role workspace" || active==="Learning Resources" || active==="Administration" ? <WorkspaceNotice user={user}/> : active==="My Children" && user.role==="PARENT" ? <GuardianPortal token={session} user={user}/> : active==="Guardians" && ["HEADTEACHER","DEPUTY_HEADTEACHER"].includes(user.role) ? <GuardiansPage token={session}/> : active==="Notices" ? <NoticesPage token={session} user={user}/> : active==="Students" ? <StudentsPage token={session}/> : active==="Academics" ? <AcademicsPage token={session}/> : active==="Attendance" ? <AttendancePage token={session}/> : active==="Assessments" ? <AssessmentsPage token={session} user={user}/> : active==="Teachers & Staff" ? <StaffPage token={session} user={user}/> : active==="Finance" ? <FinancePage token={session} user={user}/> : active==="Timetable" ? <TimetablePage token={session} user={user}/> : active==="Reports" ? <ReportsPage token={session}/> : <DashboardPage token={session} user={user} onNavigate={setActive}/>}
    </div>
   </main>
  </div>
