@@ -3,7 +3,7 @@ import { LayoutDashboard, Users, GraduationCap, Wallet, ClipboardCheck, Calendar
 
 const nav = [
   ["Overview",LayoutDashboard,"MAIN"],["Students",Users],["Academics",GraduationCap],["Attendance",ClipboardCheck],["Assessments",FileText],["Finance",Wallet],
-  ["Teachers & Staff",UserRound,"SCHOOL"],["Notices",Bell,"SCHOOL"],["Guardians",Users,"SCHOOL"],["My Children",Users,"FAMILY"],["Timetable",CalendarDays],["Learning Resources",Library],["Reports",BarChart3],["Administration",Settings]
+  ["Teachers & Staff",UserRound,"SCHOOL"],["Notices",Bell,"SCHOOL"],["Guardians",Users,"SCHOOL"],["Audit History",ShieldCheck,"SCHOOL"],["My Children",Users,"FAMILY"],["Timetable",CalendarDays],["Learning Resources",Library],["Reports",BarChart3],["Administration",Settings]
 ];
 const stats = [
   ["Enrolled learners","—","Connect learner records",Users,"blue"],
@@ -325,6 +325,35 @@ function GuardianPortal({token,user}){
   <footer>For corrections or questions about these records, contact the NDERE school office.</footer>
  </div>;
 }
+
+function AuditHistoryPage({token}) {
+ const [entries,setEntries]=useState([]),[page,setPage]=useState(1),[pages,setPages]=useState(1),[action,setAction]=useState(""),[entityType,setEntityType]=useState(""),[loading,setLoading]=useState(true),[error,setError]=useState("");
+ async function load(nextPage=page){
+  setLoading(true);setError("");
+  const params=new URLSearchParams({page:String(nextPage),pageSize:"25"});
+  if(action.trim())params.set("action",action.trim());
+  if(entityType.trim())params.set("entityType",entityType.trim());
+  try{
+   const r=await fetch(`${API_BASE}/api/audit?${params}`,{headers:{Authorization:`Bearer ${token}`}});
+   const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not load audit history");
+   setEntries(d.entries||[]);setPage(d.pagination?.page||1);setPages(Math.max(1,d.pagination?.pages||1));
+  }catch(e){setError(e.message);}finally{setLoading(false);}
+ }
+ useEffect(()=>{load(1);},[]);
+ return <div className="module-page">
+  <div className="module-title-row"><div><p className="eyebrow">SCHOOL GOVERNANCE</p><h1>Audit history</h1><p className="muted">Review important actions recorded in this school's workspace.</p></div><button className="secondary-action" onClick={()=>load(page)} disabled={loading}>Refresh history</button></div>
+  <section className="panel">
+   <div className="learners-toolbar"><div><h2>Recorded activity</h2><p>Newest activity appears first. Access is restricted to school leadership.</p></div>
+    <div className="learner-search"><input aria-label="Filter by action" placeholder="Filter action" value={action} onChange={e=>setAction(e.target.value)}/><input aria-label="Filter entity type" placeholder="Entity type" value={entityType} onChange={e=>setEntityType(e.target.value)}/><button onClick={()=>load(1)}>Apply</button></div>
+   </div>
+   {error&&<div className="module-error" role="alert">{error}</div>}
+   {loading?<p className="empty-state">Loading audit history…</p>:entries.length===0?<p className="empty-state">No matching activity has been recorded.</p>:<div className="table-scroll"><table className="learner-table"><thead><tr><th>Date & time</th><th>Action</th><th>Record type</th><th>Record reference</th><th>Performed by</th></tr></thead><tbody>{entries.map(item=><tr key={item.id}><td>{new Date(item.createdAt).toLocaleString("en-KE",{dateStyle:"medium",timeStyle:"short"})}</td><td><strong>{item.action.replaceAll("_"," ")}</strong></td><td>{item.entityType}</td><td><span className="muted">{item.entityId}</span></td><td>{item.user?`${item.user.firstName} ${item.user.lastName} · ${item.user.role.replaceAll("_"," ")} `:"System / unavailable"}</td></tr>)}</tbody></table></div>}
+   <div className="form-actions"><span className="muted">Page {page} of {pages}</span><div><button className="secondary-action" disabled={loading||page<=1} onClick={()=>load(page-1)}>Previous</button> <button className="secondary-action" disabled={loading||page>=pages} onClick={()=>load(page+1)}>Next</button></div></div>
+  </section>
+  <p className="muted">Audit history is read-only here. It does not expose passwords, invitation tokens or payment credentials.</p>
+ </div>;
+}
+
 function DashboardPage({token,user,onNavigate}){
  const [data,setData]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState("");
  useEffect(()=>{let cancelled=false;setLoading(true);fetch(API_BASE+"/api/dashboard",{headers:{Authorization:`Bearer ${token}`}}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not load school overview");return d;}).then(d=>{if(!cancelled)setData(d);}).catch(e=>{if(!cancelled)setError(e.message);}).finally(()=>{if(!cancelled)setLoading(false);});return()=>{cancelled=true;};},[token]);
@@ -372,7 +401,7 @@ export default function App(){
    <div className="sidebar-bottom"><div className="secure-note"><ShieldCheck size={17}/>Secure school workspace</div><button className="profile-mini profile-button" onClick={signOut} title="Sign out"><div className="avatar">{user.firstName?.[0]||"A"}</div><div><strong>{user.firstName} {user.lastName}</strong><span>{user.role?.replaceAll("_"," ")}</span></div><span className="signout-label">Sign out</span></button></div>
   </aside>
   <main className="main-area"><header className="topbar"><button className="icon-button mobile-menu" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Toggle navigation"><Menu/></button><div className="breadcrumb">School workspace <span>/</span><strong>{active}</strong></div><div className="top-actions"><div className="search-box"><Search size={16}/><input placeholder="Search school records..." aria-label="Search school records"/></div><button className="icon-button notification" aria-label="Notifications"><Bell size={19}/><i/></button><div className="top-avatar">{user.firstName?.[0]||"A"}</div></div></header>
-   <div className="page-content">{active==="Role workspace" || active==="Learning Resources" || active==="Administration" ? <WorkspaceNotice user={user}/> : active==="My Children" && user.role==="PARENT" ? <GuardianPortal token={session} user={user}/> : active==="Guardians" && ["HEADTEACHER","DEPUTY_HEADTEACHER"].includes(user.role) ? <GuardiansPage token={session}/> : active==="Notices" ? <NoticesPage token={session} user={user}/> : active==="Students" ? <StudentsPage token={session}/> : active==="Academics" ? <AcademicsPage token={session}/> : active==="Attendance" ? <AttendancePage token={session}/> : active==="Assessments" ? <AssessmentsPage token={session} user={user}/> : active==="Teachers & Staff" ? <StaffPage token={session} user={user}/> : active==="Finance" ? <FinancePage token={session} user={user}/> : active==="Timetable" ? <TimetablePage token={session} user={user}/> : active==="Reports" ? <ReportsPage token={session}/> : <DashboardPage token={session} user={user} onNavigate={setActive}/>}
+   <div className="page-content">{active==="Role workspace" || active==="Learning Resources" || active==="Administration" ? <WorkspaceNotice user={user}/> : active==="My Children" && user.role==="PARENT" ? <GuardianPortal token={session} user={user}/> : active==="Guardians" && ["HEADTEACHER","DEPUTY_HEADTEACHER"].includes(user.role) ? <GuardiansPage token={session}/> : active==="Audit History" && ["HEADTEACHER","DEPUTY_HEADTEACHER"].includes(user.role) ? <AuditHistoryPage token={session}/> : active==="Notices" ? <NoticesPage token={session} user={user}/> : active==="Students" ? <StudentsPage token={session}/> : active==="Academics" ? <AcademicsPage token={session}/> : active==="Attendance" ? <AttendancePage token={session}/> : active==="Assessments" ? <AssessmentsPage token={session} user={user}/> : active==="Teachers & Staff" ? <StaffPage token={session} user={user}/> : active==="Finance" ? <FinancePage token={session} user={user}/> : active==="Timetable" ? <TimetablePage token={session} user={user}/> : active==="Reports" ? <ReportsPage token={session}/> : <DashboardPage token={session} user={user} onNavigate={setActive}/>}
    </div>
   </main>
  </div>
