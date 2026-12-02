@@ -114,7 +114,9 @@ router.post("/:id/approve", leaders, async (req, res, next) => {
     if (!expectedAssessments) return res.status(409).json({ error: "No assessments have been created for this class and term yet. Create and complete the subject assessments before approving reports." });
     const recordedResults = await prisma.assessmentResult.count({ where: { studentId: report.studentId, assessment: { classStreamId: report.classStreamId, academicYearId: report.academicYearId, termId: report.termId } } });
     if (recordedResults < expectedAssessments) return res.status(409).json({ error: `This learner has ${recordedResults} of ${expectedAssessments} assessment results. Complete missing subject results before approval.` });
-    const updated = await prisma.learnerReport.update({ where: { id: report.id }, data: { status: LearnerReportStatus.APPROVED, approvedById: req.user.id } });
+    const p = z.object({ headteacherComment: z.string().trim().max(1500).optional() }).safeParse(req.body);
+    if (!p.success) return res.status(400).json({ error: "Enter a valid headteacher comment." });
+    const updated = await prisma.learnerReport.update({ where: { id: report.id }, data: { status: LearnerReportStatus.APPROVED, approvedById: req.user.id, ...(p.data.headteacherComment !== undefined ? { headteacherComment: p.data.headteacherComment } : {}) } });
     await prisma.auditLog.create({ data: { schoolId: req.user.schoolId, userId: req.user.id, action: "LEARNER_REPORT_APPROVED", entityType: "LearnerReport", entityId: report.id } });
     res.json({ message: "Report approved.", report: updated });
   } catch (error) { next(error); }
