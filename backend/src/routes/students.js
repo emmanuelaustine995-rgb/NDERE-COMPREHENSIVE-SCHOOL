@@ -31,7 +31,7 @@ router.get("/guardians",allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEAC
  const page=Math.max(1,Number.parseInt(req.query.page,10)||1),pageSize=Math.min(100,Math.max(1,Number.parseInt(req.query.pageSize,10)||50));
  const guardians=await prisma.guardian.findMany({where:{students:{some:{student:{schoolId:req.user.schoolId}}}},orderBy:[{lastName:"asc"},{firstName:"asc"}],skip:(page-1)*pageSize,take:pageSize,include:{user:{select:{id:true}},students:{where:{student:{schoolId:req.user.schoolId}},select:{student:{select:{id:true,firstName:true,lastName:true,admissionNumber:true}}}}}});
  const total=await prisma.guardian.count({where:{students:{some:{student:{schoolId:req.user.schoolId}}}}});
- res.json({guardians:guardians.map(g=>({id:g.id,firstName:g.firstName,lastName:g.lastName,phone:g.phone,email:g.email,relationship:g.relationship,hasPortalAccount:Boolean(g.user),learners:g.students.map(x=>x.student)})),pagination:{page,pageSize,total,pages:Math.ceil(total/pageSize)}});
+ res.json({guardians:guardians.map(g=>({id:g.id,firstName:g.firstName,lastName:g.lastName,phone:g.phone,email:g.email,relationship:g.relationship,hasPortalAccount:g.user.length>0,learners:g.students.map(x=>x.student)})),pagination:{page,pageSize,total,pages:Math.ceil(total/pageSize)}});
  }catch(e){next(e);}});
 
 router.patch("/guardians/:id",allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER),async(req,res,next)=>{try{
