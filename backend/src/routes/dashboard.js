@@ -3,7 +3,7 @@ import {PrismaClient,UserRole,PaymentStatus} from "@prisma/client";
 import {requireAuth,allowRoles} from "../middleware/auth.js";
 import {ensureSchoolSetup} from "../services/schoolSetup.js";
 const router=Router(),prisma=new PrismaClient();
-router.use(requireAuth,allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.HOD));
+router.use(requireAuth,allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER));
 router.get("/",async(req,res,next)=>{try{
  const schoolId=req.user.schoolId;
  await ensureSchoolSetup(prisma,schoolId);
