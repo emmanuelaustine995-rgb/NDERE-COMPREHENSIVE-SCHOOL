@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { LayoutDashboard, Users, GraduationCap, Wallet, ClipboardCheck, CalendarDays, Library, BarChart3, Bell, Search, Menu, ChevronDown, ArrowUpRight, School, Settings, ShieldCheck, UserRound, FileText } from "lucide-react";
 
 const nav = [
-  ["Overview",LayoutDashboard],["Learners",Users],["Learning",GraduationCap],
+  ["Overview",LayoutDashboard],["Learners",Users],["Learning",GraduationCap],["Workspace",Settings],
   ["Attendance",ClipboardCheck],["Finance",Wallet],
   ["Teaching",UserRound],["Reports",BarChart3],["My Class",Users],["My Children",Users]
 ];
@@ -458,7 +458,7 @@ export default function App(){
    .catch(()=>{sessionStorage.removeItem("ndere_session");setSession("");setUser(null);})
    .finally(()=>setChecking(false));
  },[session]);
- useEffect(()=>{if(user?.role==="PARENT")setActive("My Children");else if(user?.role==="BURSAR")setActive("Finance");else if(["TEACHER","CLASS_TEACHER"].includes(user?.role))setActive("My Class");},[user]);
+ useEffect(()=>{if(user?.role==="PARENT")setActive("My Children");else if(user?.role==="BURSAR")setActive("Finance");else if(user?.role==="HOD")setActive("Learners");else if(["TEACHER","CLASS_TEACHER"].includes(user?.role))setActive("My Class");else if(["LIBRARIAN","STOREKEEPER"].includes(user?.role))setActive("Workspace");},[user]);
  if(checking) return <div className="auth-screen"><div className="auth-loading">Opening secure school workspace…</div></div>;
  if(!session||!user) return <SignIn onSignedIn={data=>{setSession(data.token);setUser(data.user);}}/>;
  const signOut=()=>{sessionStorage.removeItem("ndere_session");setSession("");setUser(null);};
@@ -466,11 +466,11 @@ export default function App(){
   <aside className={`sidebar ${menuOpen?"sidebar-open":""}`}>
    <div className="brand"><div className="brand-mark"><School size={25}/></div><div><strong>NDERE</strong><span>COMPREHENSIVE SCHOOL</span></div></div>
    <div className="school-switch"><i/>Public School<ChevronDown size={15}/></div>
-   <nav>{nav.filter(([label])=>({HEADTEACHER:["Overview","Learners","Learning","Attendance","Finance","Teaching","Reports"],DEPUTY_HEADTEACHER:["Overview","Learners","Learning","Attendance","Finance","Teaching","Reports"],HOD:["Overview","Learners","Learning"],BURSAR:["Overview","Finance","Reports"],TEACHER:["My Class","Learning","Attendance","Reports","Teaching"],CLASS_TEACHER:["My Class","Learning","Attendance","Reports","Teaching"],PARENT:["My Children"],LIBRARIAN:["Teaching"],STOREKEEPER:["Teaching"]}[user.role]||[]).includes(label)).map(([label,Icon,section])=><div key={label}>{section&&<p className="nav-section">{section}</p>}<button className={`nav-link ${active===label?"active":""}`} onClick={()=>{setActive(label);setMenuOpen(false)}}><Icon size={18}/><span>{label}</span></button></div>)}</nav>
+   <nav>{nav.filter(([label])=>({HEADTEACHER:["Overview","Learners","Learning","Attendance","Finance","Teaching","Reports"],DEPUTY_HEADTEACHER:["Overview","Learners","Learning","Attendance","Finance","Teaching","Reports"],HOD:["Learners","Learning"],BURSAR:["Overview","Finance","Reports"],TEACHER:["My Class","Learning","Attendance","Reports","Teaching"],CLASS_TEACHER:["My Class","Learning","Attendance","Reports","Teaching"],PARENT:["My Children"],LIBRARIAN:["Workspace"],STOREKEEPER:["Workspace"],STUDENT:["Workspace"]}[user.role]||[]).includes(label)).map(([label,Icon,section])=><div key={label}>{section&&<p className="nav-section">{section}</p>}<button className={`nav-link ${active===label?"active":""}`} onClick={()=>{setActive(label);setMenuOpen(false)}}><Icon size={18}/><span>{label}</span></button></div>)}</nav>
    <div className="sidebar-bottom"><div className="secure-note"><ShieldCheck size={17}/>Secure school workspace</div><button className="profile-mini profile-button" onClick={signOut} title="Sign out"><div className="avatar">{user.firstName?.[0]||"A"}</div><div><strong>{user.firstName} {user.lastName}</strong><span>{user.role?.replaceAll("_"," ")}</span></div><span className="signout-label">Sign out</span></button></div>
   </aside>
   <main className="main-area"><header className="topbar"><button className="icon-button mobile-menu" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Toggle navigation"><Menu/></button><div className="breadcrumb">School workspace <span>/</span><strong>{active}</strong></div><div className="top-actions"><div className="top-avatar" title={user.firstName+" "+user.lastName}>{user.firstName?.[0]||"A"}</div></div></header>
-   <div className="page-content">{active==="My Children" && user.role==="PARENT" ? <GuardianPortal token={session} user={user}/> : active==="Learners" ? <StudentsPage token={session} user={user}/> : active==="Learning" ? <LearningHubPage token={session} user={user}/> : active==="Teaching" ? <TeachingHubPage token={session} user={user}/> : active==="My Class" && user.role==="CLASS_TEACHER" ? <ClassTeacherDeskPage token={session} user={user} onNavigate={setActive}/> : active==="My Class" ? <TeacherDeskPage token={session} user={user} onNavigate={setActive}/> : active==="Attendance" ? <AttendancePage token={session} user={user}/> : active==="Finance" ? <FinancePage token={session} user={user}/> : active==="Reports" ? <ReportsPage token={session}/> : <DashboardPage token={session} user={user} onNavigate={setActive}/>}
+   <div className="page-content">{active==="Workspace" ? <WorkspaceNotice user={user}/> : active==="My Children" && user.role==="PARENT" ? <GuardianPortal token={session} user={user}/> : active==="Learners" ? <StudentsPage token={session} user={user}/> : active==="Learning" ? <LearningHubPage token={session} user={user}/> : active==="Teaching" ? <TeachingHubPage token={session} user={user}/> : active==="My Class" && user.role==="CLASS_TEACHER" ? <ClassTeacherDeskPage token={session} user={user} onNavigate={setActive}/> : active==="My Class" ? <TeacherDeskPage token={session} user={user} onNavigate={setActive}/> : active==="Attendance" ? <AttendancePage token={session} user={user}/> : active==="Finance" ? <FinancePage token={session} user={user}/> : active==="Reports" ? <ReportsPage token={session}/> : <DashboardPage token={session} user={user} onNavigate={setActive}/>}
    </div>
   </main>
  </div>
