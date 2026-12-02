@@ -57,6 +57,13 @@ export async function ensureSchoolSetup(prisma, schoolId, now = new Date()) {
       });
     }
 
+    const existingYear = await tx.academicYear.findUnique({
+      where: { schoolId_name: { schoolId, name: yearName } }
+    });
+    const previousYear = existingYear ? null : await tx.academicYear.findFirst({
+      where: { schoolId, startDate: { lt: utcDate(yearNumber, 1, 1) } },
+      orderBy: { startDate: "desc" }
+    });
     await tx.academicYear.updateMany({
       where: { schoolId, isCurrent: true, name: { not: yearName } },
       data: { isCurrent: false }
@@ -69,6 +76,50 @@ export async function ensureSchoolSetup(prisma, schoolId, now = new Date()) {
       },
       update: { isCurrent: true }
     });
+
+    // At the start of a new calendar year, carry active learners forward one
+    // grade automatically. Grade 9 learners complete junior school.
+    if (previousYear) {
+      const previousEnrollments = await tx.enrollment.findMany({
+        where: {
+          academicYearId: previousYear.id,
+          status: "ACTIVE",
+          classStream: { grade: { schoolId } }
+        },
+        include: { classStream: { include: { grade: true } } }
+      });
+      const promotions = [];
+      for (const enrollment of previousEnrollments) {
+        const nextLevel = enrollment.classStream.grade.level + 1;
+        if (nextLevel > 9) {
+          await tx.enrollment.update({
+            where: { id: enrollment.id },
+            data: { status: "COMPLETED" }
+          });
+          continue;
+        }
+        const nextGrade = grades.find((grade) => grade.level === nextLevel);
+        if (!nextGrade) continue;
+        const nextStream = await tx.classStream.upsert({
+          where: {
+            gradeId_name: {
+              gradeId: nextGrade.id,
+              name: enrollment.classStream.name
+            }
+          },
+          create: { gradeId: nextGrade.id, name: enrollment.classStream.name },
+          update: {}
+        });
+        promotions.push({
+          studentId: enrollment.studentId,
+          classStreamId: nextStream.id,
+          academicYearId: year.id
+        });
+      }
+      if (promotions.length) {
+        await tx.enrollment.createMany({ data: promotions, skipDuplicates: true });
+      }
+    }
 
     const termRanges = [
       { name: "Term 1", startDate: utcDate(yearNumber, 1, 1), endDate: utcDate(yearNumber, 4, 30) },
