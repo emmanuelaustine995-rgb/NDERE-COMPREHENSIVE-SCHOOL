@@ -30,7 +30,7 @@ router.get("/", managers, async (req, res, next) => {
       select: {
         id: true, firstName: true, lastName: true, email: true, phone: true,
         role: true, isActive: true, createdAt: true,
-        teacherProfile: { select: { staffNumber: true, qualification: true } }
+        teacherProfile: { select: { id: true, staffNumber: true, qualification: true } }
       }
     });
     res.json({ staff });
