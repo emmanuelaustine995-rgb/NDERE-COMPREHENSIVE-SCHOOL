@@ -37,6 +37,37 @@ function SignIn({ onSignedIn }) {
  </form></div>;
 }
 
+
+function StudentsPage({token}) {
+ const [students,setStudents]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[search,setSearch]=useState(""),[showForm,setShowForm]=useState(false),[saving,setSaving]=useState(false),[notice,setNotice]=useState("");
+ const [form,setForm]=useState({admissionNumber:"",firstName:"",middleName:"",lastName:"",dateOfBirth:"",gender:"",guardianFirstName:"",guardianLastName:"",guardianPhone:"",relationship:"Parent"});
+ async function load(){
+  setLoading(true);setError("");
+  try{const r=await fetch(`${API_BASE}/api/students?search=${encodeURIComponent(search)}`,{headers:{Authorization:`Bearer ${token}`}});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not load learners");setStudents(d.students||[]);}
+  catch(e){setError(e.message);}finally{setLoading(false);}
+ }
+ useEffect(()=>{load();},[]);
+ async function save(e){
+  e.preventDefault();setSaving(true);setError("");setNotice("");
+  const payload={admissionNumber:form.admissionNumber,firstName:form.firstName,middleName:form.middleName||undefined,lastName:form.lastName,dateOfBirth:form.dateOfBirth||undefined,gender:form.gender||undefined};
+  if(form.guardianFirstName||form.guardianLastName||form.guardianPhone)payload.guardian={firstName:form.guardianFirstName,lastName:form.guardianLastName,phone:form.guardianPhone,relationship:form.relationship};
+  try{const r=await fetch(`${API_BASE}/api/students`,{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not register learner");setNotice("Learner registered successfully.");setForm({admissionNumber:"",firstName:"",middleName:"",lastName:"",dateOfBirth:"",gender:"",guardianFirstName:"",guardianLastName:"",guardianPhone:"",relationship:"Parent"});setShowForm(false);await load();}
+  catch(e){setError(e.message);}finally{setSaving(false);}
+ }
+ return <div className="module-page">
+  <div className="module-title-row"><div><p className="eyebrow">LEARNER MANAGEMENT</p><h1>Students & admissions</h1><p className="muted">Maintain the official learner register for this school.</p></div><button className="primary-action" onClick={()=>setShowForm(!showForm)}><Users size={16}/>{showForm?"Close form":"Register learner"}</button></div>
+  {notice&&<div className="module-success">{notice}</div>}{error&&<div className="module-error">{error}</div>}
+  {showForm&&<form className="module-form" onSubmit={save}><div className="panel-heading"><div><h2>New learner admission</h2><p>Only collect information required for school administration.</p></div></div>
+   <div className="form-grid"><label>Admission number *<input required maxLength="40" value={form.admissionNumber} onChange={e=>setForm({...form,admissionNumber:e.target.value})}/></label><label>First name *<input required value={form.firstName} onChange={e=>setForm({...form,firstName:e.target.value})}/></label><label>Middle name<input value={form.middleName} onChange={e=>setForm({...form,middleName:e.target.value})}/></label><label>Last name *<input required value={form.lastName} onChange={e=>setForm({...form,lastName:e.target.value})}/></label><label>Date of birth<input type="date" value={form.dateOfBirth} onChange={e=>setForm({...form,dateOfBirth:e.target.value})}/></label><label>Gender<select value={form.gender} onChange={e=>setForm({...form,gender:e.target.value})}><option value="">Not specified</option><option value="FEMALE">Female</option><option value="MALE">Male</option><option value="OTHER">Other</option></select></label></div>
+   <div className="form-subheading">Parent / guardian (optional)</div><div className="form-grid"><label>First name<input value={form.guardianFirstName} onChange={e=>setForm({...form,guardianFirstName:e.target.value})}/></label><label>Last name<input value={form.guardianLastName} onChange={e=>setForm({...form,guardianLastName:e.target.value})}/></label><label>Phone number<input type="tel" value={form.guardianPhone} onChange={e=>setForm({...form,guardianPhone:e.target.value})}/></label><label>Relationship<input value={form.relationship} onChange={e=>setForm({...form,relationship:e.target.value})}/></label></div>
+   <div className="form-actions"><button type="button" className="secondary-action" onClick={()=>setShowForm(false)}>Cancel</button><button className="primary-action" disabled={saving}>{saving?"Saving…":"Save learner record"}</button></div>
+  </form>}
+  <section className="panel learners-panel"><div className="learners-toolbar"><div><h2>Registered learners</h2><p>{students.length} learner records shown</p></div><div className="learner-search"><Search size={16}/><input placeholder="Search name or admission no." value={search} onChange={e=>setSearch(e.target.value)} onKeyDown={e=>e.key==="Enter"&&load()}/><button onClick={load}>Search</button></div></div>
+   {loading?<p className="empty-state">Loading learner records…</p>:students.length===0?<p className="empty-state">No learner records found. Register the first learner when authorised to do so.</p>:<div className="table-scroll"><table className="learner-table"><thead><tr><th>Admission no.</th><th>Learner</th><th>Class</th><th>Parent / guardian</th><th>Status</th></tr></thead><tbody>{students.map(s=><tr key={s.id}><td>{s.admissionNumber}</td><td><strong>{s.firstName} {s.middleName||""} {s.lastName}</strong></td><td>{s.enrollments?.[0]?.classStream? `${s.enrollments[0].classStream.grade.name} · ${s.enrollments[0].classStream.name}`:"Not assigned"}</td><td>{s.guardians?.[0]?.guardian? `${s.guardians[0].guardian.firstName} ${s.guardians[0].guardian.lastName}`:"—"}</td><td><span className="status-pill">{s.isActive?"Active":"Inactive"}</span></td></tr>)}</tbody></table></div>}
+  </section>
+ </div>;
+}
+
 export default function App(){
  const [active,setActive]=useState("Overview"); const [menuOpen,setMenuOpen]=useState(false);
  const [session,setSession]=useState(sessionStorage.getItem("ndere_session")||"");
@@ -60,14 +91,14 @@ export default function App(){
    <div className="sidebar-bottom"><div className="secure-note"><ShieldCheck size={17}/>Secure school workspace</div><button className="profile-mini profile-button" onClick={signOut} title="Sign out"><div className="avatar">{user.firstName?.[0]||"A"}</div><div><strong>{user.firstName} {user.lastName}</strong><span>{user.role?.replaceAll("_"," ")}</span></div><span className="signout-label">Sign out</span></button></div>
   </aside>
   <main className="main-area"><header className="topbar"><button className="icon-button mobile-menu" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Toggle navigation"><Menu/></button><div className="breadcrumb">School workspace <span>/</span><strong>{active}</strong></div><div className="top-actions"><div className="search-box"><Search size={16}/><input placeholder="Search school records..." aria-label="Search school records"/></div><button className="icon-button notification" aria-label="Notifications"><Bell size={19}/><i/></button><div className="top-avatar">{user.firstName?.[0]||"A"}</div></div></header>
-   <div className="page-content"><div className="welcome-row"><div><p className="eyebrow">SCHOOL MANAGEMENT OVERVIEW</p><h1>Good day, {user.firstName}</h1><p className="muted">Welcome to your NDERE school management workspace.</p></div><div className="year-pill"><CalendarDays size={16}/>Academic year <strong>Not configured</strong></div></div>
+   <div className="page-content">{active==="Students" ? <StudentsPage token={session}/> : <><div className="welcome-row"><div><p className="eyebrow">SCHOOL MANAGEMENT OVERVIEW</p><h1>Good day, {user.firstName}</h1><p className="muted">Welcome to your NDERE school management workspace.</p></div><div className="year-pill"><CalendarDays size={16}/>Academic year <strong>Not configured</strong></div></div>
     <div className="setup-banner"><div className="banner-icon"><CircleAlert size={21}/></div><div><strong>Foundation setup in progress</strong><p>This is a demonstration dashboard. Configure the official school profile, academic year, classes and authorised users before entering school records.</p></div><span className="banner-tag">SETUP</span></div>
     <div className="section-heading"><div><h2>School at a glance</h2><p>Verified school statistics will appear here once records are connected.</p></div><button className="text-action" onClick={()=>setActive("Reports")}>View reports <ArrowUpRight size={15}/></button></div>
     <div className="stats-grid">{stats.map(([label,value,note,Icon,tone])=><article className="stat-card" key={label}><div className={`stat-icon ${tone}`}><Icon size={20}/></div><p>{label}</p><strong className="stat-value">{value}</strong><span>{note}</span></article>)}</div>
     <div className="content-grid"><section className="panel"><div className="panel-heading"><div><h2>School setup checklist</h2><p>Complete these steps before daily operations begin.</p></div><span className="progress-label">0 of 6</span></div>
      {[[ "School profile","Set the official school name and details",School],["Academic structure","Configure Grades 1–9 and streams",GraduationCap],["Academic calendar","Create academic year and terms",CalendarDays],["Staff accounts","Register authorised teachers and staff",Users],["Learner register","Set up admissions and learner records",FileText],["Finance configuration","Approve fee categories and payment controls",Wallet]].map(([title,desc,Icon])=><div className="check-row" key={title}><div className="check-icon"><Icon size={17}/></div><div><strong>{title}</strong><span>{desc}</span></div><span className="pending">Pending</span></div>)}
     </section><section className="panel"><div className="panel-heading"><div><h2>Quick actions</h2><p>Common administration tasks</p></div></div>{[["School profile",School],["Manage users",Users],["Academic setup",GraduationCap],["Financial settings",Wallet],["Audit records",FileText]].map(([label,Icon])=><button className="quick-action" key={label} onClick={()=>setActive(label)}><Icon size={17}/><span>{label}</span><ArrowUpRight size={15}/></button>)}<div className="privacy-card"><ShieldCheck size={19}/><div><strong>Privacy by design</strong><p>Use fictional data during development. Protect learner information and restrict access by role.</p></div></div></section></div>
-    <footer>© {new Date().getFullYear()} NDERE Comprehensive School <span>•</span> Demonstration environment</footer>
+    <footer>© {new Date().getFullYear()} NDERE Comprehensive School <span>•</span> Demonstration environment</footer></>}
    </div>
   </main>
  </div>
