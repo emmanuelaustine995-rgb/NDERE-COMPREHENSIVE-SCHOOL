@@ -66,7 +66,7 @@ router.post("/guardian-invitations", requireAuth, async (req,res,next)=>{
   if(!parsed.success)return res.status(400).json({error:"Select a valid guardian record"});
   const guardian=await prisma.guardian.findFirst({where:{id:parsed.data.guardianId,students:{some:{student:{schoolId:req.user.schoolId}}}},include:{user:{select:{id:true}}}});
   if(!guardian)return res.status(404).json({error:"Guardian is not linked to a learner in this school"});
-  if(guardian.user)return res.status(409).json({error:"This guardian already has a portal account"});
+  if(guardian.user.length>0)return res.status(409).json({error:"This guardian already has a portal account"});
   if(!guardian.email)return res.status(400).json({error:"Add and verify the guardian's email address before sending an account invitation"});
   const rawToken=randomBytes(32).toString("base64url");
   const tokenHash=createHash("sha256").update(rawToken).digest("hex");
