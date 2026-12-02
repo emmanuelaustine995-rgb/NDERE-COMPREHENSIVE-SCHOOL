@@ -1,0 +1,116 @@
+import { Router } from "express";
+import { PrismaClient, UserRole, LearnerReportStatus } from "@prisma/client";
+import { z } from "zod";
+import { requireAuth, allowRoles } from "../middleware/auth.js";
+
+const router = Router();
+const prisma = new PrismaClient();
+const leaders = allowRoles(UserRole.HEADTEACHER, UserRole.DEPUTY_HEADTEACHER);
+const reviewers = allowRoles(UserRole.HEADTEACHER, UserRole.DEPUTY_HEADTEACHER, UserRole.CLASS_TEACHER, UserRole.TEACHER);
+router.use(requireAuth);
+
+async function classAccess(req, classStreamId, academicYearId) {
+  if ([UserRole.HEADTEACHER, UserRole.DEPUTY_HEADTEACHER].includes(req.user.role)) return true;
+  const profile = await prisma.teacherProfile.findUnique({ where: { userId: req.user.id } });
+  if (!profile) return false;
+  const [classTeacher, subjectTeacher] = await Promise.all([
+    prisma.classTeacherAssignment.findFirst({ where: { teacherProfileId: profile.id, classStreamId, academicYearId } }),
+    prisma.teacherAssignment.findFirst({ where: { teacherProfileId: profile.id, classStreamId, academicYearId } })
+  ]);
+  return Boolean(classTeacher || subjectTeacher);
+}
+async function isClassTeacher(req, classStreamId, academicYearId) {
+  if ([UserRole.HEADTEACHER, UserRole.DEPUTY_HEADTEACHER].includes(req.user.role)) return true;
+  const profile = await prisma.teacherProfile.findUnique({ where: { userId: req.user.id } });
+  if (!profile) return false;
+  return Boolean(await prisma.classTeacherAssignment.findFirst({ where: { teacherProfileId: profile.id, classStreamId, academicYearId } }));
+}
+
+router.get("/class", reviewers, async (req, res, next) => {
+  try {
+    const { classStreamId, academicYearId, termId } = req.query;
+    if (!classStreamId || !academicYearId || !termId) return res.status(400).json({ error: "Choose a class, academic year and term." });
+    const stream = await prisma.classStream.findFirst({ where: { id: String(classStreamId), grade: { schoolId: req.user.schoolId } }, include: { grade: true } });
+    const year = await prisma.academicYear.findFirst({ where: { id: String(academicYearId), schoolId: req.user.schoolId } });
+    const term = await prisma.term.findFirst({ where: { id: String(termId), academicYearId: String(academicYearId) } });
+    if (!stream || !year || !term) return res.status(404).json({ error: "Selected class, year or term was not found in this school." });
+    if (!await classAccess(req, stream.id, year.id)) return res.status(403).json({ error: "You are not assigned to this class." });
+    const [enrollments, assessments, classTeacher] = await Promise.all([
+      prisma.enrollment.findMany({ where: { classStreamId: stream.id, academicYearId: year.id, status: "ACTIVE", student: { schoolId: req.user.schoolId, isActive: true } }, orderBy: { student: { lastName: "asc" } }, include: { student: { select: { id: true, admissionNumber: true, firstName: true, middleName: true, lastName: true } } } }),
+      prisma.assessment.findMany({ where: { classStreamId: stream.id, academicYearId: year.id, termId: term.id }, include: { subject: { select: { id: true, name: true } }, results: { select: { studentId: true, score: true, achievement: true, teacherComment: true } } }, orderBy: [{ subject: { name: "asc" } }, { assessmentDate: "asc" }] }),
+      prisma.classTeacherAssignment.findFirst({ where: { classStreamId: stream.id, academicYearId: year.id }, include: { teacherProfile: { include: { user: { select: { firstName: true, lastName: true } } } } } })
+    ]);
+    const reports = await prisma.learnerReport.findMany({ where: { classStreamId: stream.id, academicYearId: year.id, termId: term.id }, include: { student: { select: { id: true, admissionNumber: true, firstName: true, middleName: true, lastName: true } } } });
+    const reportMap = new Map(reports.map(x => [x.studentId, x]));
+    const learners = enrollments.map(e => {
+      const resultCount = assessments.filter(a => a.results.some(r => r.studentId === e.studentId)).length;
+      const report = reportMap.get(e.studentId) || null;
+      return { ...e.student, report, completedAssessments: resultCount, totalAssessments: assessments.length, missingAssessments: Math.max(0, assessments.length - resultCount) };
+    });
+    res.json({ class: { id: stream.id, name: stream.name, grade: stream.grade.name, label: stream.grade.name + " · " + stream.name }, academicYear: year, term, classTeacher: classTeacher ? [classTeacher.teacherProfile.user.firstName, classTeacher.teacherProfile.user.lastName].join(" ") : null, assessments: assessments.map(a => ({ id: a.id, title: a.title, subject: a.subject.name, kind: a.kind })), learners });
+  } catch (error) { next(error); }
+});
+
+router.post("/compile", reviewers, async (req, res, next) => {
+  try {
+    const p = z.object({ classStreamId: z.string().min(1), academicYearId: z.string().min(1), termId: z.string().min(1) }).safeParse(req.body);
+    if (!p.success) return res.status(400).json({ error: "Choose a class, academic year and term." });
+    const d = p.data;
+    const [stream, year, term] = await Promise.all([
+      prisma.classStream.findFirst({ where: { id: d.classStreamId, grade: { schoolId: req.user.schoolId } } }),
+      prisma.academicYear.findFirst({ where: { id: d.academicYearId, schoolId: req.user.schoolId } }),
+      prisma.term.findFirst({ where: { id: d.termId, academicYearId: d.academicYearId } })
+    ]);
+    if (!stream || !year || !term) return res.status(404).json({ error: "Selected class, year or term was not found." });
+    if (!await isClassTeacher(req, stream.id, year.id)) return res.status(403).json({ error: "Only the appointed class teacher or school leadership can compile class reports." });
+    const enrollments = await prisma.enrollment.findMany({ where: { classStreamId: stream.id, academicYearId: year.id, status: "ACTIVE", student: { schoolId: req.user.schoolId, isActive: true } }, select: { studentId: true } });
+    if (!enrollments.length) return res.status(400).json({ error: "This class has no active enrolled learners." });
+    await prisma.$transaction(async tx => {
+      for (const e of enrollments) await tx.learnerReport.upsert({
+        where: { studentId_academicYearId_termId: { studentId: e.studentId, academicYearId: year.id, termId: term.id } },
+        create: { studentId: e.studentId, classStreamId: stream.id, academicYearId: year.id, termId: term.id, createdById: req.user.id },
+        update: { classStreamId: stream.id }
+      });
+      await tx.auditLog.create({ data: { schoolId: req.user.schoolId, userId: req.user.id, action: "CLASS_REPORTS_COMPILED", entityType: "ClassStream", entityId: stream.id, details: { academicYearId: year.id, termId: term.id, learnerCount: enrollments.length } } });
+    });
+    res.status(201).json({ message: "Draft report forms prepared for the enrolled class.", count: enrollments.length });
+  } catch (error) { next(error); }
+});
+
+router.patch("/:id/class-review", reviewers, async (req, res, next) => {
+  try {
+    const p = z.object({ classTeacherComment: z.string().trim().max(1500), attendancePresent: z.number().int().min(0).max(400).optional(), attendanceAbsent: z.number().int().min(0).max(400).optional() }).safeParse(req.body);
+    if (!p.success) return res.status(400).json({ error: "Enter a valid class teacher comment and attendance totals." });
+    const report = await prisma.learnerReport.findFirst({ where: { id: req.params.id, student: { schoolId: req.user.schoolId } } });
+    if (!report) return res.status(404).json({ error: "Report form not found." });
+    if (!await isClassTeacher(req, report.classStreamId, report.academicYearId)) return res.status(403).json({ error: "Only the appointed class teacher or school leadership can complete this class review." });
+    if ([LearnerReportStatus.APPROVED, LearnerReportStatus.RELEASED].includes(report.status)) return res.status(409).json({ error: "This report is approved or released and is locked." });
+    const updated = await prisma.learnerReport.update({ where: { id: report.id }, data: { classTeacherComment: p.data.classTeacherComment, attendancePresent: p.data.attendancePresent ?? report.attendancePresent, attendanceAbsent: p.data.attendanceAbsent ?? report.attendanceAbsent, status: LearnerReportStatus.SUBMITTED, reviewedById: req.user.id } });
+    await prisma.auditLog.create({ data: { schoolId: req.user.schoolId, userId: req.user.id, action: "LEARNER_REPORT_SUBMITTED", entityType: "LearnerReport", entityId: report.id } });
+    res.json({ message: "Class review submitted to school leadership.", report: updated });
+  } catch (error) { next(error); }
+});
+
+router.post("/:id/approve", leaders, async (req, res, next) => {
+  try {
+    const report = await prisma.learnerReport.findFirst({ where: { id: req.params.id, student: { schoolId: req.user.schoolId } } });
+    if (!report) return res.status(404).json({ error: "Report form not found." });
+    if (report.status !== LearnerReportStatus.SUBMITTED) return res.status(409).json({ error: "Only a class-teacher-submitted report can be approved." });
+    const updated = await prisma.learnerReport.update({ where: { id: report.id }, data: { status: LearnerReportStatus.APPROVED, approvedById: req.user.id } });
+    await prisma.auditLog.create({ data: { schoolId: req.user.schoolId, userId: req.user.id, action: "LEARNER_REPORT_APPROVED", entityType: "LearnerReport", entityId: report.id } });
+    res.json({ message: "Report approved.", report: updated });
+  } catch (error) { next(error); }
+});
+
+router.post("/:id/release", leaders, async (req, res, next) => {
+  try {
+    const report = await prisma.learnerReport.findFirst({ where: { id: req.params.id, student: { schoolId: req.user.schoolId } } });
+    if (!report) return res.status(404).json({ error: "Report form not found." });
+    if (report.status !== LearnerReportStatus.APPROVED) return res.status(409).json({ error: "Approve the report before releasing it to the guardian." });
+    const updated = await prisma.learnerReport.update({ where: { id: report.id }, data: { status: LearnerReportStatus.RELEASED, releasedAt: new Date() } });
+    await prisma.auditLog.create({ data: { schoolId: req.user.schoolId, userId: req.user.id, action: "LEARNER_REPORT_RELEASED", entityType: "LearnerReport", entityId: report.id } });
+    res.json({ message: "Report released to the guardian portal.", report: updated });
+  } catch (error) { next(error); }
+});
+
+export default router;
