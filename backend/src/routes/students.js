@@ -26,6 +26,16 @@ router.get("/guardians",allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEAC
  const total=await prisma.guardian.count({where:{students:{some:{student:{schoolId:req.user.schoolId}}}}});
  res.json({guardians:guardians.map(g=>({id:g.id,firstName:g.firstName,lastName:g.lastName,phone:g.phone,email:g.email,relationship:g.relationship,hasPortalAccount:Boolean(g.user),learners:g.students.map(x=>x.student)})),pagination:{page,pageSize,total,pages:Math.ceil(total/pageSize)}});
  }catch(e){next(e);}});
+
+router.patch("/guardians/:id",allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER),async(req,res,next)=>{try{
+ const p=z.object({email:z.string().trim().email().max(254).transform(v=>v.toLowerCase()).nullable().optional(),phone:z.string().trim().min(7).max(25).optional()}).refine(v=>v.email!==undefined||v.phone!==undefined).safeParse(req.body);
+ if(!p.success)return res.status(400).json({error:"Enter a valid guardian email address or phone number"});
+ const guardian=await prisma.guardian.findFirst({where:{id:req.params.id,students:{some:{student:{schoolId:req.user.schoolId}}}}});
+ if(!guardian)return res.status(404).json({error:"Guardian not found in this school"});
+ const updated=await prisma.guardian.update({where:{id:guardian.id},data:{...(p.data.email!==undefined?{email:p.data.email}:{}),...(p.data.phone?{phone:p.data.phone}:{})},select:{id:true,firstName:true,lastName:true,email:true,phone:true}});
+ await prisma.auditLog.create({data:{schoolId:req.user.schoolId,userId:req.user.id,action:"GUARDIAN_CONTACT_UPDATED",entityType:"Guardian",entityId:guardian.id}});
+ res.json({message:"Guardian contact updated",guardian:updated});
+ }catch(e){if(e.code==="P2002")return res.status(409).json({error:"That email address or phone number is already registered"});next(e);}});
 router.post("/",canManage,async(req,res,next)=>{try{
  const p=schema.safeParse(req.body);if(!p.success)return res.status(400).json({error:"Please check the learner details",details:p.error.flatten()});const d=p.data;
  const student=await prisma.$transaction(async tx=>{
