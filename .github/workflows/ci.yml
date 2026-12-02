@@ -26,6 +26,11 @@ jobs:
         run: |
           node --check backend/src/server.js
           node --check backend/src/routes/auth.js
+          node --check backend/src/routes/students.js
+          node --check backend/src/routes/academics.js
+          node --check backend/src/routes/staff.js
+          node --check backend/src/routes/enrollments.js
+          node --check backend/src/routes/attendance.js
           node --check backend/src/middleware/auth.js
       - name: Validate Prisma schema
         run: npx prisma validate --schema database/schema.prisma
