@@ -16,9 +16,10 @@ const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:4000";
 function SignIn({ onSignedIn }) {
  const [email,setEmail]=useState(""); const [password,setPassword]=useState(""); const [confirmPassword,setConfirmPassword]=useState("");
  const [inviteToken]=useState(()=>new URLSearchParams(window.location.hash.slice(1)).get("guardianInvite")||"");
- const [busy,setBusy]=useState(false); const [error,setError]=useState("");
+ const [busy,setBusy]=useState(false); const [error,setError]=useState(""); const [notice,setNotice]=useState(""); const [setupMode,setSetupMode]=useState(false);
+ const [setup,setSetup]=useState({secret:"",schoolName:"NDERE COMPREHENSIVE SCHOOL",county:"",firstName:"",lastName:"",email:"",phone:"",password:"",confirmPassword:""});
  async function submit(e){
-  e.preventDefault(); setBusy(true); setError("");
+  e.preventDefault(); setBusy(true); setError("");setNotice("");
   try {
    if(inviteToken&&password!==confirmPassword)throw new Error("The passwords do not match");
    const endpoint=inviteToken?"/api/auth/guardian-invitations/accept":"/api/auth/login";
@@ -30,18 +31,41 @@ function SignIn({ onSignedIn }) {
   } catch(err){setError(err.message==="Failed to fetch"?"Could not reach the school server. Please try again shortly.":err.message);}
   finally{setBusy(false);}
  }
- return <div className="auth-screen"><form className="auth-card" onSubmit={submit}>
+ async function bootstrap(e){
+  e.preventDefault();setBusy(true);setError("");setNotice("");
+  try{
+   if(setup.password!==setup.confirmPassword)throw new Error("The administrator passwords do not match");
+   const response=await fetch(`${API_BASE}/api/auth/bootstrap`,{method:"POST",headers:{"Content-Type":"application/json","x-bootstrap-secret":setup.secret},body:JSON.stringify({schoolName:setup.schoolName,county:setup.county||undefined,firstName:setup.firstName,lastName:setup.lastName,email:setup.email,phone:setup.phone||undefined,password:setup.password})});
+   const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not create the initial administrator");
+   setSetupMode(false);setEmail(setup.email);setPassword("");setNotice("School administrator created successfully. Sign in with the email and password you just created.");
+  }catch(err){setError(err.message==="Failed to fetch"?"Could not reach the school server. Please try again shortly.":err.message);}
+  finally{setBusy(false);}
+ }
+ return <div className="auth-screen"><form className="auth-card" onSubmit={setupMode?bootstrap:submit}>
   <div className="auth-brand"><div className="brand-mark"><School size={25}/></div><div><strong>NDERE</strong><span>COMPREHENSIVE SCHOOL</span></div></div>
-  <p className="eyebrow">{inviteToken?"GUARDIAN ACCOUNT ACTIVATION":"SECURE SCHOOL WORKSPACE"}</p><h1>{inviteToken?"Activate your family portal":"Welcome back"}</h1><p className="auth-muted">{inviteToken?"Create a private password to access your linked learner records.":"Sign in with your authorised school account."}</p>
-  {!inviteToken&&<><label>Email address</label><input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@school.org"/></>}
-  <label>{inviteToken?"Create password":"Password"}</label><input type="password" autoComplete={inviteToken?"new-password":"current-password"} required minLength={inviteToken?12:1} value={password} onChange={e=>setPassword(e.target.value)} placeholder={inviteToken?"At least 12 characters":"Enter your password"}/>
-  {inviteToken&&<><label>Confirm password</label><input type="password" autoComplete="new-password" required minLength={12} value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} placeholder="Enter the same password again"/></> }
-  {error&&<div className="auth-error" role="alert">{error}</div>}
-  <button className="auth-submit" disabled={busy}>{busy?"Please wait…":inviteToken?"Activate guardian account":"Sign in securely"}</button>
-  <p className="auth-foot"><ShieldCheck size={15}/> Access is restricted to authorised school users.</p>
+  <p className="eyebrow">{inviteToken?"GUARDIAN ACCOUNT ACTIVATION":setupMode?"FIRST-TIME SCHOOL SETUP":"SECURE SCHOOL WORKSPACE"}</p>
+  <h1>{inviteToken?"Activate your family portal":setupMode?"Create school administrator":"Welcome back"}</h1>
+  <p className="auth-muted">{inviteToken?"Create a private password to access your linked learner records.":setupMode?"Create the first authorised school administrator. This one-time setup requires the private bootstrap secret configured by the school owner.":"Sign in with your authorised school account."}</p>
+  {setupMode?<>
+   <label>School name *</label><input required maxLength={160} value={setup.schoolName} onChange={e=>setSetup({...setup,schoolName:e.target.value})}/>
+   <label>County</label><input maxLength={100} value={setup.county} onChange={e=>setSetup({...setup,county:e.target.value})} placeholder="e.g. Kiambu"/>
+   <div className="form-grid"><label>Administrator first name *<input required maxLength={80} value={setup.firstName} onChange={e=>setSetup({...setup,firstName:e.target.value})}/></label><label>Last name *<input required maxLength={80} value={setup.lastName} onChange={e=>setSetup({...setup,lastName:e.target.value})}/></label></div>
+   <label>Administrator email *</label><input type="email" required maxLength={254} autoComplete="username" value={setup.email} onChange={e=>setSetup({...setup,email:e.target.value})} placeholder="admin@school.org"/>
+   <label>Phone number (optional)</label><input type="tel" maxLength={25} value={setup.phone} onChange={e=>setSetup({...setup,phone:e.target.value})}/>
+   <label>Private bootstrap secret *</label><input type="password" required autoComplete="off" value={setup.secret} onChange={e=>setSetup({...setup,secret:e.target.value})} placeholder="Enter the secret set in Render"/>
+   <label>Administrator password * (at least 12 characters)</label><input type="password" required minLength={12} maxLength={128} autoComplete="new-password" value={setup.password} onChange={e=>setSetup({...setup,password:e.target.value})}/>
+   <label>Confirm administrator password *</label><input type="password" required minLength={12} maxLength={128} autoComplete="new-password" value={setup.confirmPassword} onChange={e=>setSetup({...setup,confirmPassword:e.target.value})}/>
+  </>:<>
+   {!inviteToken&&<><label>Email address</label><input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@school.org"/></>}
+   <label>{inviteToken?"Create password":"Password"}</label><input type="password" autoComplete={inviteToken?"new-password":"current-password"} required minLength={inviteToken?12:1} value={password} onChange={e=>setPassword(e.target.value)} placeholder={inviteToken?"At least 12 characters":"Enter your password"}/>
+   {inviteToken&&<><label>Confirm password</label><input type="password" autoComplete="new-password" required minLength={12} value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} placeholder="Enter the same password again"/></>}
+  </>}
+  {error&&<div className="auth-error" role="alert">{error}</div>}{notice&&<div className="module-success" role="status">{notice}</div>}
+  <button className="auth-submit" disabled={busy}>{busy?"Please wait…":setupMode?"Create administrator":inviteToken?"Activate guardian account":"Sign in securely"}</button>
+  {!inviteToken&&<button type="button" className="secondary-action" disabled={busy} onClick={()=>{setError("");setNotice("");setSetupMode(!setupMode);}}>{setupMode?"Back to sign in":"First-time school setup"}</button>}
+  <p className="auth-foot"><ShieldCheck size={15}/> {setupMode?"One-time setup. Only the first administrator can be created this way.":"Access is restricted to authorised school users."}</p>
  </form></div>;
 }
-
 
 function StudentsPage({token}) {
  const [students,setStudents]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[search,setSearch]=useState(""),[showForm,setShowForm]=useState(false),[saving,setSaving]=useState(false),[notice,setNotice]=useState("");
