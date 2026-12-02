@@ -1,17 +1,17 @@
+const RELIGION = ["Christian Religious Education", "Islamic Religious Education", "Hindu Religious Education"];
+const LANGUAGES = ["Indigenous Language"];
+const FOREIGN_LANGUAGES = ["Arabic", "Mandarin", "French", "German"];
 const LOWER = [
   "English", "Kiswahili", "Mathematical Activities", "Environmental Activities",
-  "Creative Activities", "Indigenous Languages"
+  "Creative Activities", ...LANGUAGES
 ];
-const RELIGION = ["Christian Religious Education", "Islamic Religious Education", "Hindu Religious Education"];
 const UPPER = [
-  "English", "Kiswahili", "Mathematics", "Science and Technology", "Agriculture",
-  "Social Studies", "Creative Arts", "Indigenous Language", "Arabic", "French",
-  "German", "Mandarin"
+  "English", "Kiswahili", "Mathematics", "Agriculture & Nutrition", "Social Studies",
+  "Creative Activities", "Science & Technology", ...LANGUAGES, ...FOREIGN_LANGUAGES
 ];
 const JUNIOR = [
-  "English", "Kiswahili", "Mathematics", "Integrated Science", "Social Studies",
-  "Agriculture", "Pre-Technical Studies", "Creative Arts and Sports",
-  "Indigenous Language", "Arabic", "French", "German", "Mandarin"
+  "Agriculture", "Pre-Technical Studies", "Creative Arts and Sports", "Integrated Science",
+  "Social Studies", "Mathematics", "English", "Kiswahili", ...LANGUAGES, ...FOREIGN_LANGUAGES
 ];
 
 export function learningAreasForGrade(level) {
