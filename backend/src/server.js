@@ -10,6 +10,7 @@ import staffRoutes from "./routes/staff.js";
 import enrollmentRoutes from "./routes/enrollments.js";
 import attendanceRoutes from "./routes/attendance.js";
 import financeRoutes from "./routes/finance.js";
+import timetableRoutes from "./routes/timetable.js";
 
 const app = express();
 const prisma = new PrismaClient();
@@ -43,6 +44,7 @@ app.use("/api/staff", staffRoutes);
 app.use("/api/enrollments", enrollmentRoutes);
 app.use("/api/attendance", attendanceRoutes);
 app.use("/api/finance", financeRoutes);
+app.use("/api/timetable", timetableRoutes);
 app.use((err, _req, res, _next) => {
   console.error("API error:", err?.message || "Unknown error");
   if (err?.message === "Origin not allowed by CORS") return res.status(403).json({ error: "Request origin is not allowed" });
