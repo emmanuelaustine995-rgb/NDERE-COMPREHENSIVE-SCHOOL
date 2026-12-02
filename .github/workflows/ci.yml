@@ -51,6 +51,7 @@ jobs:
           node --check backend/src/routes/timetable.js
           node --check backend/src/routes/dashboard.js
           node --check backend/src/routes/guardian.js
+          node --check backend/src/routes/notices.js
           node --check backend/src/middleware/auth.js
       - name: Validate Prisma schema
         run: npx prisma validate --schema database/schema.prisma
