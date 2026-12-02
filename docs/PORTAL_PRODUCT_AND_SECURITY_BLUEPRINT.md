@@ -94,6 +94,16 @@ Use synthetic learner and payment data only. Keep CI checks for Prisma validatio
 6. Add notices, messaging delivery history, learning resources, library and inventory modules.
 7. Harden production: migrations, session security, backups, monitoring, accessibility and privacy review.
 
+## University portal research translated for NDERE
+
+The reference review supports a unified portal with role-specific workspaces rather than a set of disconnected pages:
+
+- **Harvard my.Harvard:** its student workspace brings together academic tasks, course discovery/enrolment, progress, advising, financial information and official documents. Its administrator area is explicitly task-oriented and access is requested by role and reason. NDERE should use a single school sign-in, then show each role only the relevant tasks and records. Do not copy university complexity such as cross-registration; adapt the workflow to grade/stream placement and CBC learning areas.
+- **Stanford Axess:** students use one hub for class enrolment, contact information, grades, transcripts and bills. Stanford's finance system keeps a consolidated transaction history and dynamic balance, and a student can explicitly invite a parent/other authorised payer. NDERE should model a learner account as the single financial ledger and make guardian access an explicit, revocable school-authorised relationship—not a shared password or open lookup.
+- **University of Nairobi student portal guidance:** the available registration guide groups student fees, timetables, course registration, results, enquiries and academic tracking in one portal navigation. This is a useful local workflow reference for grouping fees, timetable, learning/assessment, enquiries and progress in NDERE. The guide is an older 2020 document, so it is used for functional grouping rather than modern visual design.
+
+**NDERE design decisions from this research:** one login; role-aware home; clear task lists and outstanding actions; learner-specific record pages; a single transaction history and balance; authorised guardian access; printable official outputs; and a persistent support/enquiry route. University self-service patterns are adapted to the primary/junior context and Kenya's child-data safeguards.
+
 ## Reference material
 - Kenya Data Protection Act: https://kenyalaw.org/akn/ke/act/2019/24/eng
 - ODPC Guidance Note for the Education Sector: https://www.odpc.go.ke/wp-content/uploads/2024/02/ODPC-Guidance-Note-for-the-Education-Sector.pdf
