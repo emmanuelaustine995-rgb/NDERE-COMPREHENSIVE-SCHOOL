@@ -92,3 +92,20 @@ input,select,textarea{max-width:100%}
 .notice-card>p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:#526176;line-height:1.65}
 .notice-footer{margin-top:16px;padding-top:12px;border-top:1px solid #edf0f4}
 .danger-text{color:#a12c2c}
+
+
+/* Printable learner report forms */
+@media print{
+ @page{size:A4;margin:14mm}
+ body{background:#fff!important;color:#172b40!important}
+ .sidebar,.topbar,.module-title-row,.form-actions,.primary-action,.secondary-action,.icon-button,.privacy-card{display:none!important}
+ .main-area{margin:0!important}
+ .page-content{max-width:none!important;padding:0!important}
+ .module-page{gap:10px!important}
+ .panel,.report-print{box-shadow:none!important;border:1px solid #d8dee6!important;break-inside:avoid-page;background:#fff!important}
+ .report-print{page-break-after:always;padding:12mm!important}
+ .learner-table{white-space:normal!important}
+ .learner-table th,.learner-table td{font-size:8pt!important;padding:6px!important;color:#172b40!important}
+ .learner-table th{background:#eef2f6!important}
+ textarea{border:0!important;resize:none!important}
+}
