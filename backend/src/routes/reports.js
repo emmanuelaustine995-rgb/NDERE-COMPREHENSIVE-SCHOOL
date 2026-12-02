@@ -35,12 +35,22 @@ router.get("/class", reviewers, async (req, res, next) => {
     const term = await prisma.term.findFirst({ where: { id: String(termId), academicYearId: String(academicYearId) } });
     if (!stream || !year || !term) return res.status(404).json({ error: "Selected class, year or term was not found in this school." });
     if (!await classAccess(req, stream.id, year.id)) return res.status(403).json({ error: "You are not assigned to this class." });
-    const [enrollments, assessments, classTeacher] = await Promise.all([
+    let visibleSubjectIds = null;
+    if (![UserRole.HEADTEACHER, UserRole.DEPUTY_HEADTEACHER].includes(req.user.role)) {
+      const profile = await prisma.teacherProfile.findUnique({ where: { userId: req.user.id } });
+      const appointedClassTeacher = profile && await prisma.classTeacherAssignment.findFirst({ where: { teacherProfileId: profile.id, classStreamId: stream.id, academicYearId: year.id } });
+      if (!appointedClassTeacher) {
+        const assigned = profile ? await prisma.teacherAssignment.findMany({ where: { teacherProfileId: profile.id, classStreamId: stream.id, academicYearId: year.id }, select: { subjectId: true } }) : [];
+        visibleSubjectIds = assigned.map(x => x.subjectId);
+      }
+    }
+    const [enrollments, allAssessments, classTeacher] = await Promise.all([
       prisma.enrollment.findMany({ where: { classStreamId: stream.id, academicYearId: year.id, status: "ACTIVE", student: { schoolId: req.user.schoolId, isActive: true } }, orderBy: { student: { lastName: "asc" } }, include: { student: { select: { id: true, admissionNumber: true, firstName: true, middleName: true, lastName: true } } } }),
-      prisma.assessment.findMany({ where: { classStreamId: stream.id, academicYearId: year.id, termId: term.id }, include: { subject: { select: { id: true, name: true } }, results: { select: { studentId: true, score: true, achievement: true, teacherComment: true } } }, orderBy: [{ subject: { name: "asc" } }, { assessmentDate: "asc" }] }),
+      prisma.assessment.findMany({ where: { classStreamId: stream.id, academicYearId: year.id, termId: term.id, ...(visibleSubjectIds ? { subjectId: { in: visibleSubjectIds } } : {}) }, include: { subject: { select: { id: true, name: true } }, results: { select: { studentId: true, score: true, achievement: true, teacherComment: true } } }, orderBy: [{ subject: { name: "asc" } }, { assessmentDate: "asc" }] }),
       prisma.classTeacherAssignment.findFirst({ where: { classStreamId: stream.id, academicYearId: year.id }, include: { teacherProfile: { include: { user: { select: { firstName: true, lastName: true } } } } } })
     ]);
     const reports = await prisma.learnerReport.findMany({ where: { classStreamId: stream.id, academicYearId: year.id, termId: term.id }, include: { student: { select: { id: true, admissionNumber: true, firstName: true, middleName: true, lastName: true } } } });
+    const assessments = allAssessments;
     const reportMap = new Map(reports.map(x => [x.studentId, x]));
     const learners = enrollments.map(e => {
       const learnerAssessments = assessments.map(a => {
@@ -100,6 +110,10 @@ router.post("/:id/approve", leaders, async (req, res, next) => {
     const report = await prisma.learnerReport.findFirst({ where: { id: req.params.id, student: { schoolId: req.user.schoolId } } });
     if (!report) return res.status(404).json({ error: "Report form not found." });
     if (report.status !== LearnerReportStatus.SUBMITTED) return res.status(409).json({ error: "Only a class-teacher-submitted report can be approved." });
+    const expectedAssessments = await prisma.assessment.count({ where: { classStreamId: report.classStreamId, academicYearId: report.academicYearId, termId: report.termId } });
+    if (!expectedAssessments) return res.status(409).json({ error: "No assessments have been created for this class and term yet. Create and complete the subject assessments before approving reports." });
+    const recordedResults = await prisma.assessmentResult.count({ where: { studentId: report.studentId, assessment: { classStreamId: report.classStreamId, academicYearId: report.academicYearId, termId: report.termId } } });
+    if (recordedResults < expectedAssessments) return res.status(409).json({ error: `This learner has ${recordedResults} of ${expectedAssessments} assessment results. Complete missing subject results before approval.` });
     const updated = await prisma.learnerReport.update({ where: { id: report.id }, data: { status: LearnerReportStatus.APPROVED, approvedById: req.user.id } });
     await prisma.auditLog.create({ data: { schoolId: req.user.schoolId, userId: req.user.id, action: "LEARNER_REPORT_APPROVED", entityType: "LearnerReport", entityId: report.id } });
     res.json({ message: "Report approved.", report: updated });
