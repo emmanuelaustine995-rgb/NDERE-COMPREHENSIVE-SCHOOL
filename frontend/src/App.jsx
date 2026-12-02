@@ -1,16 +1,11 @@
 import { useEffect, useState } from "react";
-import { LayoutDashboard, Users, GraduationCap, Wallet, ClipboardCheck, CalendarDays, Library, BarChart3, Bell, Search, Menu, ChevronDown, ArrowUpRight, CircleAlert, School, Settings, ShieldCheck, UserRound, FileText } from "lucide-react";
+import { LayoutDashboard, Users, GraduationCap, Wallet, ClipboardCheck, CalendarDays, Library, BarChart3, Bell, Search, Menu, ChevronDown, ArrowUpRight, School, Settings, ShieldCheck, UserRound, FileText } from "lucide-react";
 
 const nav = [
   ["Overview",LayoutDashboard,"MAIN"],["Students",Users],["Academics",GraduationCap],["Attendance",ClipboardCheck],["Assessments",FileText],["Finance",Wallet],
   ["Teachers & Staff",UserRound,"SCHOOL"],["Teaching Assignments",GraduationCap,"SCHOOL"],["Notices",Bell,"SCHOOL"],["Guardians",Users,"SCHOOL"],["Audit History",ShieldCheck,"SCHOOL"],["My Children",Users,"FAMILY"],["Timetable",CalendarDays],["Learning Resources",Library],["Reports",BarChart3],["My Teaching",GraduationCap],["Class Teacher Desk",Users],["Administration",Settings]
 ];
-const stats = [
-  ["Enrolled learners","—","Connect learner records",Users,"blue"],
-  ["Teaching staff","—","Staff register not configured",GraduationCap,"green"],
-  ["Attendance today","—","Awaiting today's register",ClipboardCheck,"gold"],
-  ["Fee collections","—","No live finance data connected",Wallet,"violet"]
-];
+
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:4000";
 
 function SignIn({ onSignedIn }) {
