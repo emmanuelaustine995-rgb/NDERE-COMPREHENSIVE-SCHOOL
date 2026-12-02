@@ -84,6 +84,39 @@ function AcademicsPage({token}) {
  </div>;
 }
 
+
+function StaffPage({token,user}) {
+ const [staff,setStaff]=useState([]),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
+ const [error,setError]=useState(""),[notice,setNotice]=useState(""),[temporaryPassword,setTemporaryPassword]=useState("");
+ const [showForm,setShowForm]=useState(false),[search,setSearch]=useState("");
+ const [form,setForm]=useState({firstName:"",lastName:"",email:"",phone:"",staffNumber:"",qualification:"",role:"TEACHER"});
+ const canManage=["HEADTEACHER","DEPUTY_HEADTEACHER"].includes(user?.role);
+ async function load(){
+  setLoading(true);setError("");
+  try{const r=await fetch(`${API_BASE}/api/staff`,{headers:{Authorization:`Bearer ${token}`}});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not load staff register");setStaff(d.staff||[]);}
+  catch(e){setError(e.message);}finally{setLoading(false);}
+ }
+ useEffect(()=>{load();},[]);
+ async function save(e){
+  e.preventDefault();setBusy(true);setError("");setNotice("");setTemporaryPassword("");
+  try{const r=await fetch(`${API_BASE}/api/staff`,{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`},body:JSON.stringify({...form,phone:form.phone||undefined,staffNumber:form.staffNumber||undefined,qualification:form.qualification||undefined})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not create staff account");setNotice(d.message);setTemporaryPassword(d.temporaryPassword);setForm({firstName:"",lastName:"",email:"",phone:"",staffNumber:"",qualification:"",role:"TEACHER"});setShowForm(false);await load();}
+  catch(e){setError(e.message);}finally{setBusy(false);}
+ }
+ const visible=staff.filter(s=>`${s.firstName} ${s.lastName} ${s.email||""} ${s.teacherProfile?.staffNumber||""}`.toLowerCase().includes(search.toLowerCase()));
+ return <div className="module-page">
+  <div className="module-title-row"><div><p className="eyebrow">SCHOOL HUMAN RESOURCES</p><h1>Teachers & staff</h1><p className="muted">Manage authorised school staff accounts and professional records.</p></div>{canManage&&<button className="primary-action" onClick={()=>setShowForm(!showForm)}><UserRound size={16}/>{showForm?"Close form":"Register staff member"}</button>}</div>
+  {notice&&<div className="module-success">{notice}</div>}{error&&<div className="module-error">{error}</div>}
+  {temporaryPassword&&<section className="temporary-password"><strong>Temporary sign-in password — show this privately once</strong><code>{temporaryPassword}</code><p>The staff member should sign in and immediately change this password. Do not send it in a public group or store it in school records.</p></section>}
+  {showForm&&canManage&&<form className="module-form" onSubmit={save}><div className="panel-heading"><div><h2>New staff account</h2><p>A unique temporary password will be generated and displayed once after saving.</p></div></div>
+   <div className="form-grid"><label>First name *<input required maxLength="80" value={form.firstName} onChange={e=>setForm({...form,firstName:e.target.value})}/></label><label>Last name *<input required maxLength="80" value={form.lastName} onChange={e=>setForm({...form,lastName:e.target.value})}/></label><label>Official email *<input type="email" required value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></label><label>Phone number<input type="tel" value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})}/></label><label>Staff / TSC number<input maxLength="40" value={form.staffNumber} onChange={e=>setForm({...form,staffNumber:e.target.value})}/></label><label>Highest qualification<input maxLength="160" value={form.qualification} onChange={e=>setForm({...form,qualification:e.target.value})}/></label><label>School role *<select value={form.role} onChange={e=>setForm({...form,role:e.target.value})}><option value="TEACHER">Teacher</option><option value="CLASS_TEACHER">Class teacher</option><option value="DEPUTY_HEADTEACHER">Deputy headteacher</option><option value="BURSAR">Bursar</option><option value="LIBRARIAN">Librarian</option><option value="STOREKEEPER">Storekeeper</option></select></label></div>
+   <div className="form-actions"><button type="button" className="secondary-action" onClick={()=>setShowForm(false)}>Cancel</button><button className="primary-action" disabled={busy}>{busy?"Creating account…":"Create staff account"}</button></div>
+  </form>}
+  <section className="panel learners-panel"><div className="learners-toolbar"><div><h2>Staff register</h2><p>{staff.length} authorised staff accounts</p></div><div className="learner-search"><Search size={16}/><input placeholder="Search staff name, email or number" value={search} onChange={e=>setSearch(e.target.value)}/></div></div>
+   {loading?<p className="empty-state">Loading staff register…</p>:visible.length===0?<p className="empty-state">No staff records found.</p>:<div className="table-scroll"><table className="learner-table"><thead><tr><th>Staff member</th><th>Staff no.</th><th>Role</th><th>Email</th><th>Phone</th><th>Status</th></tr></thead><tbody>{visible.map(s=><tr key={s.id}><td><strong>{s.firstName} {s.lastName}</strong></td><td>{s.teacherProfile?.staffNumber||"—"}</td><td>{s.role.replaceAll("_"," ")}</td><td>{s.email||"—"}</td><td>{s.phone||"—"}</td><td><span className="status-pill">{s.isActive?"Active":"Inactive"}</span></td></tr>)}</tbody></table></div>}
+  </section>
+ </div>;
+}
+
 export default function App(){
  const [active,setActive]=useState("Overview"); const [menuOpen,setMenuOpen]=useState(false);
  const [session,setSession]=useState(sessionStorage.getItem("ndere_session")||"");
@@ -107,7 +140,7 @@ export default function App(){
    <div className="sidebar-bottom"><div className="secure-note"><ShieldCheck size={17}/>Secure school workspace</div><button className="profile-mini profile-button" onClick={signOut} title="Sign out"><div className="avatar">{user.firstName?.[0]||"A"}</div><div><strong>{user.firstName} {user.lastName}</strong><span>{user.role?.replaceAll("_"," ")}</span></div><span className="signout-label">Sign out</span></button></div>
   </aside>
   <main className="main-area"><header className="topbar"><button className="icon-button mobile-menu" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Toggle navigation"><Menu/></button><div className="breadcrumb">School workspace <span>/</span><strong>{active}</strong></div><div className="top-actions"><div className="search-box"><Search size={16}/><input placeholder="Search school records..." aria-label="Search school records"/></div><button className="icon-button notification" aria-label="Notifications"><Bell size={19}/><i/></button><div className="top-avatar">{user.firstName?.[0]||"A"}</div></div></header>
-   <div className="page-content">{active==="Students" ? <StudentsPage token={session}/> : active==="Academics" ? <AcademicsPage token={session}/> : <><div className="welcome-row"><div><p className="eyebrow">SCHOOL MANAGEMENT OVERVIEW</p><h1>Good day, {user.firstName}</h1><p className="muted">Welcome to your NDERE school management workspace.</p></div><div className="year-pill"><CalendarDays size={16}/>Academic year <strong>Not configured</strong></div></div>
+   <div className="page-content">{active==="Students" ? <StudentsPage token={session}/> : active==="Academics" ? <AcademicsPage token={session}/> : active==="Teachers & Staff" ? <StaffPage token={session} user={user}/> : <><div className="welcome-row"><div><p className="eyebrow">SCHOOL MANAGEMENT OVERVIEW</p><h1>Good day, {user.firstName}</h1><p className="muted">Welcome to your NDERE school management workspace.</p></div><div className="year-pill"><CalendarDays size={16}/>Academic year <strong>Not configured</strong></div></div>
     <div className="setup-banner"><div className="banner-icon"><CircleAlert size={21}/></div><div><strong>Foundation setup in progress</strong><p>This is a demonstration dashboard. Configure the official school profile, academic year, classes and authorised users before entering school records.</p></div><span className="banner-tag">SETUP</span></div>
     <div className="section-heading"><div><h2>School at a glance</h2><p>Verified school statistics will appear here once records are connected.</p></div><button className="text-action" onClick={()=>setActive("Reports")}>View reports <ArrowUpRight size={15}/></button></div>
     <div className="stats-grid">{stats.map(([label,value,note,Icon,tone])=><article className="stat-card" key={label}><div className={`stat-icon ${tone}`}><Icon size={20}/></div><p>{label}</p><strong className="stat-value">{value}</strong><span>{note}</span></article>)}</div>
