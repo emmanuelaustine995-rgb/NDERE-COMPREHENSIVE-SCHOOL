@@ -1,4 +1,3 @@
-
 import {Router} from "express";
 import {PrismaClient,UserRole} from "@prisma/client";
 import {z} from "zod";
@@ -11,6 +10,7 @@ router.get("/",teaching,async(req,res,next)=>{try{
  const where={classStream:{grade:{schoolId:req.user.schoolId}}};
  if(classStreamId)where.classStreamId=String(classStreamId);
  if(academicYearId)where.academicYearId=String(academicYearId);
+ else where.academicYear={schoolId:req.user.schoolId};
  const entries=await prisma.timetableEntry.findMany({where,orderBy:[{dayOfWeek:"asc"},{startTime:"asc"}],include:{subject:{select:{name:true,code:true}},classStream:{select:{name:true,grade:{select:{name:true}}}},teacherProfile:{select:{user:{select:{firstName:true,lastName:true}}}},academicYear:{select:{name:true}}}});
  res.json({entries});
  }catch(e){next(e);}});
