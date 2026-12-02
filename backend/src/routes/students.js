@@ -9,7 +9,7 @@ const schema=z.object({
  admissionNumber:z.string().trim().min(1).max(40),firstName:z.string().trim().min(1).max(80),
  middleName:z.string().trim().max(80).optional(),lastName:z.string().trim().min(1).max(80),
  dateOfBirth:z.string().date().optional(),gender:z.enum(["FEMALE","MALE","OTHER"]).optional(),
- admissionDate:z.string().date().optional(),
+ admissionDate:z.string().date().optional(),classStreamId:z.string().min(1),academicYearId:z.string().min(1),
  guardian:z.object({firstName:z.string().trim().min(1).max(80),lastName:z.string().trim().min(1).max(80),phone:z.string().trim().min(7).max(25),email:z.string().trim().email().max(254).optional(),relationship:z.string().trim().max(40).optional()}).optional()
 });
 router.use(requireAuth);
@@ -45,10 +45,13 @@ router.patch("/guardians/:id",allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HE
  }catch(e){if(e.code==="P2002")return res.status(409).json({error:"That email address or phone number is already registered"});next(e);}});
 router.post("/",canManage,async(req,res,next)=>{try{
  const p=schema.safeParse(req.body);if(!p.success)return res.status(400).json({error:"Please check the learner details",details:p.error.flatten()});const d=p.data;
+ const [stream,year]=await Promise.all([prisma.classStream.findFirst({where:{id:d.classStreamId,grade:{schoolId:req.user.schoolId}}}),prisma.academicYear.findFirst({where:{id:d.academicYearId,schoolId:req.user.schoolId}})]);
+ if(!stream||!year)return res.status(404).json({error:"Select a valid class stream and academic year belonging to this school"});
  const student=await prisma.$transaction(async tx=>{
  const created=await tx.student.create({data:{schoolId:req.user.schoolId,admissionNumber:d.admissionNumber,firstName:d.firstName,middleName:d.middleName||null,lastName:d.lastName,dateOfBirth:d.dateOfBirth?new Date(d.dateOfBirth+"T00:00:00.000Z"):null,gender:d.gender||null,admissionDate:d.admissionDate?new Date(d.admissionDate+"T00:00:00.000Z"):undefined}});
+ await tx.enrollment.create({data:{studentId:created.id,classStreamId:stream.id,academicYearId:year.id}});
  if(d.guardian){const g=await tx.guardian.create({data:{firstName:d.guardian.firstName,lastName:d.guardian.lastName,phone:d.guardian.phone,email:d.guardian.email||null,relationship:d.guardian.relationship||null}});await tx.studentGuardian.create({data:{studentId:created.id,guardianId:g.id,isPrimary:true}});}
- await tx.auditLog.create({data:{schoolId:req.user.schoolId,userId:req.user.id,action:"LEARNER_ADMITTED",entityType:"Student",entityId:created.id}});
+ await tx.auditLog.create({data:{schoolId:req.user.schoolId,userId:req.user.id,action:"LEARNER_ADMITTED_AND_ENROLLED",entityType:"Student",entityId:created.id,details:{classStreamId:stream.id,academicYearId:year.id}}});
  return tx.student.findUnique({where:{id:created.id},select:{id:true,admissionNumber:true,firstName:true,middleName:true,lastName:true,admissionDate:true}});
  });
  res.status(201).json({message:"Learner registered successfully",student});
