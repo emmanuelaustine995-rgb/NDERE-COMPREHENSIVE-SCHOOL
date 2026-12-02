@@ -2,6 +2,7 @@ import {Router} from "express";
 import {z} from "zod";
 import {PrismaClient,UserRole} from "@prisma/client";
 import {requireAuth,allowRoles} from "../middleware/auth.js";
+import { ensureSchoolSetup, learningAreasForGrade } from "../services/schoolSetup.js";
 const router=Router(),prisma=new PrismaClient();router.use(requireAuth);
 router.post("/streams",allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER),async(req,res,next)=>{try{
  const parsed=z.object({gradeLevel:z.number().int().min(1).max(9),name:z.string().trim().min(1).max(30)}).safeParse(req.body);
@@ -12,7 +13,7 @@ router.post("/streams",allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACH
  await prisma.auditLog.create({data:{schoolId:req.user.schoolId,userId:req.user.id,action:"CLASS_STREAM_CREATED",entityType:"ClassStream",entityId:stream.id}});
  res.status(201).json({stream:{id:stream.id,name:stream.name,grade:grade.name}});
  }catch(e){if(e.code==="P2002")return res.status(409).json({error:"That stream already exists in this grade"});next(e);}});
-router.get("/grades",async(req,res,next)=>{try{const grades=await prisma.grade.findMany({where:{schoolId:req.user.schoolId},orderBy:{level:"asc"},include:{_count:{select:{streams:true}},streams:{select:{id:true,name:true}}}});res.json({grades});}catch(e){next(e);}});
+router.get("/grades",async(req,res,next)=>{try{await ensureSchoolSetup(prisma,req.user.schoolId);const grades=await prisma.grade.findMany({where:{schoolId:req.user.schoolId},orderBy:{level:"asc"},include:{_count:{select:{streams:true}},streams:{select:{id:true,name:true}}}});res.json({grades});}catch(e){next(e);}});
 router.post("/initialize-grades",allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER),async(req,res,next)=>{try{
  const existing=await prisma.grade.findMany({where:{schoolId:req.user.schoolId},select:{level:true}}),present=new Set(existing.map(g=>g.level)),missing=Array.from({length:9},(_,i)=>i+1).filter(n=>!present.has(n));
  if(missing.length)await prisma.grade.createMany({data:missing.map(level=>({schoolId:req.user.schoolId,level,name:`Grade ${level}`}))});
@@ -22,7 +23,7 @@ router.post("/initialize-grades",allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY
  }catch(e){next(e);}});
 
 const yearSchema=z.object({name:z.string().trim().min(4).max(30),startDate:z.string().date(),endDate:z.string().date(),isCurrent:z.boolean().optional()});
-router.get("/years",async(req,res,next)=>{try{const years=await prisma.academicYear.findMany({where:{schoolId:req.user.schoolId},orderBy:{startDate:"desc"},include:{terms:{orderBy:{startDate:"asc"}}}});res.json({years});}catch(e){next(e);}});
+router.get("/years",async(req,res,next)=>{try{await ensureSchoolSetup(prisma,req.user.schoolId);const years=await prisma.academicYear.findMany({where:{schoolId:req.user.schoolId},orderBy:{startDate:"desc"},include:{terms:{orderBy:{startDate:"asc"}}}});res.json({years});}catch(e){next(e);}});
 router.post("/years",allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER),async(req,res,next)=>{try{
  const p=yearSchema.safeParse(req.body);if(!p.success)return res.status(400).json({error:"Enter a valid academic year and date range"});
  const d=p.data,start=new Date(d.startDate+"T00:00:00.000Z"),end=new Date(d.endDate+"T00:00:00.000Z");
@@ -39,7 +40,10 @@ router.post("/years",allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER
 const managerRoles=allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER);
 const teachingRoles=allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.CLASS_TEACHER,UserRole.TEACHER);
 router.get("/subjects",async(req,res,next)=>{try{
- const subjects=await prisma.subject.findMany({where:{schoolId:req.user.schoolId},orderBy:{name:"asc"}});
+ await ensureSchoolSetup(prisma,req.user.schoolId);
+ const level=Number(req.query.gradeLevel);
+ const allowed=Number.isInteger(level)&&level>=1&&level<=9?learningAreasForGrade(level):null;
+ const subjects=await prisma.subject.findMany({where:{schoolId:req.user.schoolId,...(allowed?{name:{in:allowed}}:{})},orderBy:{name:"asc"}});
  res.json({subjects});
  }catch(e){next(e);}});
 router.post("/subjects",managerRoles,async(req,res,next)=>{try{
