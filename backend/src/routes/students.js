@@ -16,6 +16,13 @@ router.use(requireAuth);
 router.get("/",canViewDirectory,async(req,res,next)=>{try{
  const page=Math.max(1,Math.min(10000,Number.parseInt(req.query.page,10)||1)),pageSize=Math.max(1,Math.min(50,Number.parseInt(req.query.pageSize,10)||20)),search=String(req.query.search||"").trim().slice(0,80);
  const where={schoolId:req.user.schoolId,...(search?{OR:[{admissionNumber:{contains:search,mode:"insensitive"}},{firstName:{contains:search,mode:"insensitive"}},{lastName:{contains:search,mode:"insensitive"}}]}:{})};
+ if([UserRole.TEACHER,UserRole.CLASS_TEACHER].includes(req.user.role)){
+  const year=await prisma.academicYear.findFirst({where:{schoolId:req.user.schoolId,isCurrent:true},select:{id:true}});
+  const profile=await prisma.teacherProfile.findUnique({where:{userId:req.user.id}});
+  const assignments=year&&profile?await prisma.teacherAssignment.findMany({where:{teacherProfileId:profile.id,academicYearId:year.id},select:{classStreamId:true}}):[];
+  const classIds=[...new Set(assignments.map(x=>x.classStreamId))];
+  where.enrollments={some:{status:"ACTIVE",academicYearId:year?.id||"__none__",classStreamId:{in:classIds}}};
+ }
  const [students,total]=await Promise.all([prisma.student.findMany({where,orderBy:[{lastName:"asc"},{firstName:"asc"}],skip:(page-1)*pageSize,take:pageSize,select:{id:true,admissionNumber:true,firstName:true,middleName:true,lastName:true,admissionDate:true,isActive:true,guardians:{select:{isPrimary:true,guardian:{select:{id:true,firstName:true,lastName:true,phone:true,email:true,relationship:true,user:{select:{id:true}}}}}},enrollments:{where:{status:"ACTIVE"},take:1,select:{classStream:{select:{name:true,grade:{select:{name:true,level:true}}}}}}}}),prisma.student.count({where})]);
  res.json({students,pagination:{page,pageSize,total,pages:Math.ceil(total/pageSize)}});
  }catch(e){next(e);}});
