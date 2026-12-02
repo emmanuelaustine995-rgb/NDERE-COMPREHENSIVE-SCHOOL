@@ -60,10 +60,15 @@ export async function ensureSchoolSetup(prisma, schoolId, now = new Date()) {
     const existingYear = await tx.academicYear.findUnique({
       where: { schoolId_name: { schoolId, name: yearName } }
     });
-    const previousYear = existingYear ? null : await tx.academicYear.findFirst({
-      where: { schoolId, startDate: { lt: utcDate(yearNumber, 1, 1) } },
-      orderBy: { startDate: "desc" }
-    });
+    const currentYearEnrollmentCount = existingYear
+      ? await tx.enrollment.count({ where: { academicYearId: existingYear.id } })
+      : 0;
+    const previousYear = !existingYear || currentYearEnrollmentCount === 0
+      ? await tx.academicYear.findFirst({
+          where: { schoolId, startDate: { lt: utcDate(yearNumber, 1, 1) } },
+          orderBy: { startDate: "desc" }
+        })
+      : null;
     await tx.academicYear.updateMany({
       where: { schoolId, isCurrent: true, name: { not: yearName } },
       data: { isCurrent: false }
