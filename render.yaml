@@ -13,7 +13,7 @@ services:
     plan: free
     region: singapore
     rootDir: .
-    buildCommand: npm install && npm run db:generate -w backend
+    buildCommand: npm install && npm run db:generate -w backend && npm run db:push -w backend
     startCommand: npm run start -w backend
     healthCheckPath: /api/health
     autoDeployTrigger: commit
