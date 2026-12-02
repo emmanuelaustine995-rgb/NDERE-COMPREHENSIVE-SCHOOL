@@ -124,7 +124,7 @@ function AcademicsPage({token}) {
  async function addStream(e){e.preventDefault();setBusy(true);setError("");setNotice("");try{const r=await fetch(`${API_BASE}/api/academics/streams`,{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify({gradeLevel:Number(gradeLevel),name:streamName})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not add stream");setNotice(`${d.stream.grade} · ${d.stream.name} added.`);await load();}catch(e){setError(e.message);}finally{setBusy(false);}}
  async function addYear(e){e.preventDefault();setBusy(true);setError("");setNotice("");try{const r=await fetch(`${API_BASE}/api/academics/years`,{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(yearForm)});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not create academic year");setNotice("Academic year created.");setYearForm({name:String(new Date().getFullYear()),startDate:"",endDate:"",isCurrent:false});await load();}catch(e){setError(e.message);}finally{setBusy(false);}}
  async function enrol(e){e.preventDefault();setBusy(true);setError("");setNotice("");try{const r=await fetch(`${API_BASE}/api/enrollments`,{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(enrolForm)});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not enrol learner");setNotice(d.message);setEnrolForm(v=>({...v,studentId:""}));}catch(e){setError(e.message);}finally{setBusy(false);}}
- const streams=grades.flatMap(g=>(g.streams||[]).map(s=>({id:s.id,label:`${g.name} · ${s.name}`})));
+ const allStreams=grades.flatMap(g=>(g.streams||[]).map(s=>({id:s.id,label:`${g.name} · ${s.name}`}))),allowedStreamIds=new Set(teachingAssignments.map(a=>a.classStreamId)),allowedSubjectIds=new Set(teachingAssignments.map(a=>a.subjectId)),streams=manager?allStreams:allStreams.filter(x=>allowedStreamIds.has(x.id)),availableSubjects=manager?subjects:subjects.filter(x=>allowedSubjectIds.has(x.id));
  return <div className="module-page">
   <div className="module-title-row"><div><p className="eyebrow">CBC ACADEMIC STRUCTURE</p><h1>Academic setup & enrolment</h1><p className="muted">Configure Grades 1–9, class streams, academic years and learner class placement.</p></div><button className="primary-action" onClick={initialize} disabled={busy}><GraduationCap size={16}/>{busy?"Working…":"Prepare Grades 1–9"}</button></div>
   {notice&&<div className="module-success">{notice}</div>}{error&&<div className="module-error">{error}</div>}
@@ -195,7 +195,7 @@ function AttendancePage({token}) {
 
 
 function AssessmentsPage({token,user}) {
- const [subjects,setSubjects]=useState([]),[grades,setGrades]=useState([]),[years,setYears]=useState([]),[assessments,setAssessments]=useState([]);
+ const [subjects,setSubjects]=useState([]),[grades,setGrades]=useState([]),[years,setYears]=useState([]),[assessments,setAssessments]=useState([]),[teachingAssignments,setTeachingAssignments]=useState([]);
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [subjectName,setSubjectName]=useState(""),[subjectCode,setSubjectCode]=useState("");
  const [selectedAssessment,setSelectedAssessment]=useState(null),[resultRows,setResultRows]=useState([]);
@@ -203,10 +203,11 @@ function AssessmentsPage({token,user}) {
  const headers={Authorization:`Bearer ${token}`},manager=["HEADTEACHER","DEPUTY_HEADTEACHER"].includes(user?.role);
  const streams=grades.flatMap(g=>(g.streams||[]).map(s=>({id:s.id,label:`${g.name} · ${s.name}`})));
  async function load(){setLoading(true);setError("");try{
-  const paths=["/api/academics/subjects","/api/academics/grades","/api/academics/years","/api/academics/assessments"];
+  const paths=["/api/academics/subjects","/api/academics/grades","/api/academics/years","/api/academics/assessments",...(!manager?["/api/teaching/my-assignments"]:[])];
   const rs=await Promise.all(paths.map(p=>fetch(API_BASE+p,{headers}))),ds=await Promise.all(rs.map(r=>r.json()));
   const bad=rs.findIndex(r=>!r.ok);if(bad>=0)throw new Error(ds[bad].error||"Could not load assessment workspace");
   setSubjects(ds[0].subjects||[]);setGrades(ds[1].grades||[]);setYears(ds[2].years||[]);setAssessments(ds[3].assessments||[]);
+  if(!manager)setTeachingAssignments(ds[4].subjectAssignments||[]);
   if(ds[2].years?.length)setForm(v=>({...v,academicYearId:v.academicYearId||ds[2].years.find(y=>y.isCurrent)?.id||ds[2].years[0].id}));
  }catch(e){setError(e.message);}finally{setLoading(false);}}
  useEffect(()=>{load();},[]);
@@ -216,7 +217,7 @@ function AssessmentsPage({token,user}) {
  async function publishAssessment(id){setBusy(true);setError("");setNotice("");try{const r=await fetch(API_BASE+`/api/academics/assessments/${id}/publish`,{method:"POST",headers});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not publish assessment");setNotice(d.message);await load();}catch(e){setError(e.message);}finally{setBusy(false);}}
  async function createAssessment(e){e.preventDefault();setBusy(true);setError("");setNotice("");try{const payload={...form,maxScore:form.maxScore?Number(form.maxScore):undefined,termId:form.termId||undefined};const r=await fetch(API_BASE+"/api/academics/assessments",{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not create assessment");setNotice("Assessment created successfully.");setForm(v=>({...v,title:""}));await load();}catch(e){setError(e.message);}finally{setBusy(false);}}
  return <div className="module-page">
-  <div className="module-title-row"><div><p className="eyebrow">COMPETENCY-BASED CURRICULUM</p><h1>Assessments & learning progress</h1><p className="muted">Set up learning areas and create class assessments with controlled teacher access.</p></div></div>
+  <div className="module-title-row"><div><p className="eyebrow">COMPETENCY-BASED CURRICULUM</p><h1>Assessments & learning progress</h1><p className="muted">{manager?"Set up learning areas and assessments for the school.":"Create assessments only for the classes and learning areas allocated to you."}</p></div></div>
   {notice&&<div className="module-success">{notice}</div>}{error&&<div className="module-error">{error}</div>}
   {manager&&<form className="module-form" onSubmit={addSubject}><div className="panel-heading"><div><h2>Learning areas / subjects</h2><p>Maintain the subjects taught at this school.</p></div></div><div className="stream-form-row"><label>Subject name<input required maxLength="100" value={subjectName} onChange={e=>setSubjectName(e.target.value)} placeholder="e.g. Mathematics"/></label><label>Subject code<input maxLength="20" value={subjectCode} onChange={e=>setSubjectCode(e.target.value)} placeholder="Optional"/></label><button className="primary-action" disabled={busy}>Add subject</button></div></form>}
   <section className="panel"><div className="panel-heading"><div><h2>School learning areas</h2><p>{subjects.length} subjects configured.</p></div></div>{subjects.length?<div className="grade-grid">{subjects.map(s=><div className="grade-card" key={s.id}><span>{s.code||"SUBJECT"}</span><strong style={{fontSize:17}}>{s.name}</strong><small>Active learning area</small></div>)}</div>:<p className="empty-state">No subjects configured yet. A school leader can add the official learning areas.</p>}</section>
@@ -224,7 +225,7 @@ function AssessmentsPage({token,user}) {
    <label>Assessment title *<input required maxLength="120" value={form.title} onChange={e=>setForm({...form,title:e.target.value})} placeholder="e.g. Term 1 Mathematics task"/></label>
    <label>Assessment type<select value={form.kind} onChange={e=>setForm({...form,kind:e.target.value})}><option value="FORMATIVE">Formative</option><option value="SUMMATIVE">Summative</option><option value="PROJECT">Project</option><option value="OBSERVATION">Observation</option></select></label>
    <label>Class stream *<select required value={form.classStreamId} onChange={e=>setForm({...form,classStreamId:e.target.value})}><option value="">Select class</option>{streams.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
-   <label>Subject *<select required value={form.subjectId} onChange={e=>setForm({...form,subjectId:e.target.value})}><option value="">Select subject</option>{subjects.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+   <label>Subject *<select required value={form.subjectId} onChange={e=>setForm({...form,subjectId:e.target.value})}><option value="">Select subject</option>{availableSubjects.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
    <label>Academic year *<select required value={form.academicYearId} onChange={e=>setForm({...form,academicYearId:e.target.value})}><option value="">Select year</option>{years.map(y=><option key={y.id} value={y.id}>{y.name}</option>)}</select></label>
    <label>Maximum score<input type="number" min="0.01" step="0.01" value={form.maxScore} onChange={e=>setForm({...form,maxScore:e.target.value})}/></label>
    <label>Assessment date *<input required type="date" value={form.assessmentDate} onChange={e=>setForm({...form,assessmentDate:e.target.value})}/></label>
