@@ -14,12 +14,16 @@ const stats = [
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:4000";
 
 function SignIn({ onSignedIn }) {
- const [email,setEmail]=useState(""); const [password,setPassword]=useState("");
+ const [email,setEmail]=useState(""); const [password,setPassword]=useState(""); const [confirmPassword,setConfirmPassword]=useState("");
+ const [inviteToken]=useState(()=>new URLSearchParams(window.location.search).get("guardianInvite")||"");
  const [busy,setBusy]=useState(false); const [error,setError]=useState("");
  async function submit(e){
   e.preventDefault(); setBusy(true); setError("");
   try {
-   const response=await fetch(`${API_BASE}/api/auth/login`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password})});
+   if(inviteToken&&password!==confirmPassword)throw new Error("The passwords do not match");
+   const endpoint=inviteToken?"/api/auth/guardian-invitations/accept":"/api/auth/login";
+   const payload=inviteToken?{token:inviteToken,password}:{email,password};
+   const response=await fetch(`${API_BASE}${endpoint}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
    const data=await response.json();
    if(!response.ok) throw new Error(data.error||"Unable to sign in");
    sessionStorage.setItem("ndere_session",data.token); onSignedIn(data);
@@ -28,9 +32,10 @@ function SignIn({ onSignedIn }) {
  }
  return <div className="auth-screen"><form className="auth-card" onSubmit={submit}>
   <div className="auth-brand"><div className="brand-mark"><School size={25}/></div><div><strong>NDERE</strong><span>COMPREHENSIVE SCHOOL</span></div></div>
-  <p className="eyebrow">SECURE SCHOOL WORKSPACE</p><h1>Welcome back</h1><p className="auth-muted">Sign in with your authorised school account.</p>
-  <label>Email address</label><input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@school.org"/>
-  <label>Password</label><input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter your password"/>
+  <p className="eyebrow">{inviteToken?"GUARDIAN ACCOUNT ACTIVATION":"SECURE SCHOOL WORKSPACE"}</p><h1>{inviteToken?"Activate your family portal":"Welcome back"}</h1><p className="auth-muted">{inviteToken?"Create a private password to access your linked learner records.":"Sign in with your authorised school account."}</p>
+  {!inviteToken&&<><label>Email address</label><input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@school.org"/></>}
+  <label>{inviteToken?"Create password":"Password"}</label><input type="password" autoComplete={inviteToken?"new-password":"current-password"} required minLength={inviteToken?12:1} value={password} onChange={e=>setPassword(e.target.value)} placeholder={inviteToken?"At least 12 characters":"Enter your password"}/>
+  {inviteToken&&<><label>Confirm password</label><input type="password" autoComplete="new-password" required minLength={12} value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} placeholder="Enter the same password again"/></> }
   {error&&<div className="auth-error" role="alert">{error}</div>}
   <button className="auth-submit" disabled={busy}>{busy?"Signing in…":"Sign in securely"}</button>
   <p className="auth-foot"><ShieldCheck size={15}/> Access is restricted to authorised school users.</p>
