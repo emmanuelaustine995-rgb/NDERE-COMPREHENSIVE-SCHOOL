@@ -20,4 +20,19 @@ router.post("/initialize-grades",allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY
  const grades=await prisma.grade.findMany({where:{schoolId:req.user.schoolId},orderBy:{level:"asc"},include:{_count:{select:{streams:true}}}});
  res.json({message:"Grades 1–9 are ready. Add the school's actual streams next.",grades});
  }catch(e){next(e);}});
+
+const yearSchema=z.object({name:z.string().trim().min(4).max(30),startDate:z.string().date(),endDate:z.string().date(),isCurrent:z.boolean().optional()});
+router.get("/years",async(req,res,next)=>{try{const years=await prisma.academicYear.findMany({where:{schoolId:req.user.schoolId},orderBy:{startDate:"desc"},include:{terms:{orderBy:{startDate:"asc"}}}});res.json({years});}catch(e){next(e);}});
+router.post("/years",allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER),async(req,res,next)=>{try{
+ const p=yearSchema.safeParse(req.body);if(!p.success)return res.status(400).json({error:"Enter a valid academic year and date range"});
+ const d=p.data,start=new Date(d.startDate+"T00:00:00.000Z"),end=new Date(d.endDate+"T00:00:00.000Z");
+ if(end<=start)return res.status(400).json({error:"The end date must be after the start date"});
+ const year=await prisma.$transaction(async tx=>{
+  if(d.isCurrent)await tx.academicYear.updateMany({where:{schoolId:req.user.schoolId,isCurrent:true},data:{isCurrent:false}});
+  const created=await tx.academicYear.create({data:{schoolId:req.user.schoolId,name:d.name,startDate:start,endDate:end,isCurrent:Boolean(d.isCurrent)}});
+  await tx.auditLog.create({data:{schoolId:req.user.schoolId,userId:req.user.id,action:"ACADEMIC_YEAR_CREATED",entityType:"AcademicYear",entityId:created.id}});
+  return created;
+ });
+ res.status(201).json({year});
+ }catch(e){if(e.code==="P2002")return res.status(409).json({error:"That academic year already exists"});next(e);}});
 export default router;
