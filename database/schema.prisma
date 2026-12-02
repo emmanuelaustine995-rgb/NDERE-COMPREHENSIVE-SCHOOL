@@ -313,6 +313,7 @@ model Assessment {
   termId         String?
   createdById    String
   publishedAt    DateTime?
+  submittedAt    DateTime?
   classStream    ClassStream      @relation(fields: [classStreamId], references: [id])
   subject        Subject          @relation(fields: [subjectId], references: [id])
   academicYear   AcademicYear     @relation(fields: [academicYearId], references: [id])
