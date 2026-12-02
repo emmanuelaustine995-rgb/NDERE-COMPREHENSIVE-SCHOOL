@@ -31,6 +31,8 @@ app.use(cors({
 }));
 app.use(express.json({ limit: "1mb" }));
 
+app.get("/", (_req, res) => res.status(200).json({ service: "NDERE Comprehensive School API", status: "running", health: "/api/health", documentation: "Use the /api routes from the school web application." }));
+
 app.get("/api/health", async (_req, res) => {
   try {
     await prisma.$queryRaw`SELECT 1`;
