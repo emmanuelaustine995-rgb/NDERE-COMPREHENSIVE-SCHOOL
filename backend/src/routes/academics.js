@@ -82,7 +82,7 @@ router.post("/assessments",teachingRoles,async(req,res,next)=>{try{
   const assigned=profile&&await prisma.teacherAssignment.findFirst({where:{teacherProfileId:profile.id,classStreamId:stream.id,subjectId:subject.id,academicYearId:year.id}});
   if(!assigned)return res.status(403).json({error:"You are not assigned to teach this subject in this class"});
  }
- const assessment=await prisma.assessment.create({data:{title:d.title,kind:d.kind,maxScore:d.maxScore??null,assessmentDate:new Date(d.assessmentDate+"T00:00:00.000Z"),classStreamId:stream.id,subjectId:subject.id,academicYearId:year.id,termId:d.termId||null,createdById:req.user.id}});
+ const assessment=await prisma.assessment.create({data:{title:d.title,kind:d.kind,maxScore:d.maxScore??null,assessmentDate:new Date(d.assessmentDate+"T00:00:00.000Z"),classStreamId:stream.id,subjectId:subject.id,academicYearId:year.id,termId:d.termId||null,createdById:req.user.id,submittedAt:[UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER].includes(req.user.role)?new Date():null}});
  await prisma.auditLog.create({data:{schoolId:req.user.schoolId,userId:req.user.id,action:"CBC_ASSESSMENT_CREATED",entityType:"Assessment",entityId:assessment.id}});
  res.status(201).json({assessment});
  }catch(e){next(e);}});
@@ -118,10 +118,30 @@ router.post("/assessments/:id/results",teachingRoles,async(req,res,next)=>{try{
  res.json({message:"Assessment results saved",count:p.data.results.length});
  }catch(e){next(e);}});
 
+router.post("/assessments/:id/submit",teachingRoles,async(req,res,next)=>{try{
+ const assessment=await prisma.assessment.findFirst({where:{id:req.params.id,classStream:{grade:{schoolId:req.user.schoolId}}}});
+ if(!assessment)return res.status(404).json({error:"Assessment not found"});
+ if(assessment.publishedAt)return res.status(409).json({error:"This assessment is already published and locked"});
+ if(assessment.submittedAt)return res.status(409).json({error:"This assessment has already been submitted for review"});
+ if(![UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER].includes(req.user.role)){
+  if(assessment.createdById!==req.user.id)return res.status(403).json({error:"Only the teacher who created this assessment can submit it"});
+  const profile=await prisma.teacherProfile.findUnique({where:{userId:req.user.id}});
+  const assigned=profile&&await prisma.teacherAssignment.findFirst({where:{teacherProfileId:profile.id,classStreamId:assessment.classStreamId,subjectId:assessment.subjectId,academicYearId:assessment.academicYearId}});
+  if(!assigned)return res.status(403).json({error:"You are not assigned to this subject in this class"});
+ }
+ const enrolledCount=await prisma.enrollment.count({where:{classStreamId:assessment.classStreamId,academicYearId:assessment.academicYearId,status:"ACTIVE",student:{schoolId:req.user.schoolId,isActive:true}}});
+ const resultCount=await prisma.assessmentResult.count({where:{assessmentId:assessment.id}});
+ if(!enrolledCount||resultCount!==enrolledCount)return res.status(400).json({error:`Complete results for every active learner before submitting (${resultCount}/${enrolledCount} entered)`});
+ const submittedAt=new Date();
+ const updated=await prisma.assessment.update({where:{id:assessment.id},data:{submittedAt}});
+ await prisma.auditLog.create({data:{schoolId:req.user.schoolId,userId:req.user.id,action:"CBC_ASSESSMENT_SUBMITTED",entityType:"Assessment",entityId:assessment.id,details:{submittedAt:submittedAt.toISOString(),resultCount}}});
+ res.json({message:"Assessment submitted to school leadership and class reporting.",assessment:{id:updated.id,submittedAt:updated.submittedAt}});
+ }catch(e){next(e);}});
 router.post("/assessments/:id/publish",allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER),async(req,res,next)=>{try{
  const assessment=await prisma.assessment.findFirst({where:{id:req.params.id,classStream:{grade:{schoolId:req.user.schoolId}}},include:{_count:{select:{results:true}}}});
  if(!assessment)return res.status(404).json({error:"Assessment not found"});
  if(assessment.publishedAt)return res.status(409).json({error:"This assessment is already published"});
+ if(!assessment.submittedAt)return res.status(409).json({error:"The subject teacher must submit this assessment before leadership can publish it."});
  const enrolledCount=await prisma.enrollment.count({where:{classStreamId:assessment.classStreamId,academicYearId:assessment.academicYearId,status:"ACTIVE",student:{schoolId:req.user.schoolId,isActive:true}}});
  if(enrolledCount===0||assessment._count.results!==enrolledCount)return res.status(400).json({error:`Complete results for all active learners before publishing (${assessment._count.results}/${enrolledCount} entered)`});
  const publishedAt=new Date();
