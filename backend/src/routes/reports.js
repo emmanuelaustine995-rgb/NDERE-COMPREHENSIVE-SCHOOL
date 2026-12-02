@@ -96,7 +96,7 @@ router.post("/compile", reviewers, async (req, res, next) => {
 
 router.patch("/:id/class-review", reviewers, async (req, res, next) => {
   try {
-    const p = z.object({ classTeacherComment: z.string().trim().max(1500), attendancePresent: z.number().int().min(0).max(400).optional(), attendanceAbsent: z.number().int().min(0).max(400).optional() }).safeParse(req.body);
+    const p = z.object({ classTeacherComment: z.string().trim().min(3).max(1500), attendancePresent: z.number().int().min(0).max(400).optional(), attendanceAbsent: z.number().int().min(0).max(400).optional() }).safeParse(req.body);
     if (!p.success) return res.status(400).json({ error: "Enter a valid class teacher comment and attendance totals." });
     const report = await prisma.learnerReport.findFirst({ where: { id: req.params.id, student: { schoolId: req.user.schoolId } } });
     if (!report) return res.status(404).json({ error: "Report form not found." });
