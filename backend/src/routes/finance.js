@@ -63,7 +63,7 @@ router.post("/payments/:id/verify",managers,async(req,res,next)=>{try{
  const payment=await prisma.$transaction(async tx=>{
   const existing=await tx.payment.findFirst({where:{id:req.params.id,student:{schoolId:req.user.schoolId}},select:{id:true,status:true}});
   if(!existing)throw Object.assign(new Error("Payment not found"),{status:404});
-  const now=new Date();const receiptNumber="NDR-"+now.getFullYear()+"-"+randomBytes(5).toString("hex").toUpperCase();
+  const now=new Date();const receiptNumber="NDR-"+now.getFullYear()+"-"+randomBytes(8).toString("hex").toUpperCase();
   const claimed=await tx.payment.updateMany({where:{id:existing.id,status:PaymentStatus.PENDING},data:{status:PaymentStatus.CONFIRMED,verifiedAt:now,receivedAt:now,receivedByUserId:req.user.id,receiptNumber,receiptIssuedAt:now}});
   if(claimed.count!==1)throw Object.assign(new Error("This payment has already been processed. Refresh the finance register."),{status:409});
   const updated=await tx.payment.findUnique({where:{id:existing.id}});
