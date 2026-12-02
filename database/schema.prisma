@@ -70,6 +70,7 @@ model School {
   academicYears AcademicYear[]
   auditLogs     AuditLog[]
   guardianInvites GuardianInvite[]
+  notices       SchoolNotice[]
 }
 
 model User {
@@ -92,6 +93,7 @@ model User {
   auditLogs      AuditLog[]
   createdAssessments Assessment[] @relation("AssessmentCreator")
   receivedPayments Payment[]     @relation("PaymentReceiver")
+  createdNotices SchoolNotice[]  @relation("NoticeAuthor")
 
   @@index([schoolId, role])
   @@index([guardianId])
@@ -403,4 +405,22 @@ model GuardianInvite {
   createdBy       User     @relation("GuardianInviteCreator", fields: [createdByUserId], references: [id])
 
   @@index([schoolId, guardianId, expiresAt])
+}
+
+
+model SchoolNotice {
+  id          String   @id @default(cuid())
+  schoolId    String
+  createdById String
+  title       String
+  body        String
+  audience    String   @default("ALL")
+  publishedAt DateTime @default(now())
+  expiresAt   DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  school      School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  createdBy   User     @relation("NoticeAuthor", fields: [createdById], references: [id])
+  @@index([schoolId, publishedAt])
+  @@index([schoolId, audience, expiresAt])
 }
