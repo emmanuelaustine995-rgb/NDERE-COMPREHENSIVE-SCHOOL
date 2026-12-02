@@ -170,6 +170,7 @@ model ClassStream {
   attendance  Attendance[]
   assessments Assessment[]
   assignments TeacherAssignment[]
+  classTeacherAssignments ClassTeacherAssignment[]
   timetableEntries TimetableEntry[]
 
   @@unique([gradeId, name])
@@ -187,6 +188,7 @@ model AcademicYear {
   enrollments Enrollment[]
   assessments Assessment[]
   assignments TeacherAssignment[]
+  classTeacherAssignments ClassTeacherAssignment[]
   timetableEntries TimetableEntry[]
 
   @@unique([schoolId, name])
@@ -239,6 +241,7 @@ model TeacherProfile {
   qualification  String?
   user           User                @relation(fields: [userId], references: [id])
   assignments    TeacherAssignment[]
+  classTeacherAssignments ClassTeacherAssignment[]
   timetableEntries TimetableEntry[]
 }
 
@@ -254,6 +257,21 @@ model TeacherAssignment {
   academicYear     AcademicYear @relation(fields: [academicYearId], references: [id])
 
   @@unique([teacherProfileId, classStreamId, subjectId, academicYearId])
+}
+
+
+model ClassTeacherAssignment {
+  id               String        @id @default(cuid())
+  teacherProfileId String
+  classStreamId    String
+  academicYearId   String
+  assignedAt       DateTime      @default(now())
+  teacherProfile   TeacherProfile @relation(fields: [teacherProfileId], references: [id])
+  classStream      ClassStream   @relation(fields: [classStreamId], references: [id])
+  academicYear     AcademicYear  @relation(fields: [academicYearId], references: [id])
+
+  @@unique([classStreamId, academicYearId])
+  @@index([teacherProfileId, academicYearId])
 }
 
 model Attendance {
