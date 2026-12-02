@@ -12,7 +12,7 @@ router.post("/streams",allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACH
  await prisma.auditLog.create({data:{schoolId:req.user.schoolId,userId:req.user.id,action:"CLASS_STREAM_CREATED",entityType:"ClassStream",entityId:stream.id}});
  res.status(201).json({stream:{id:stream.id,name:stream.name,grade:grade.name}});
  }catch(e){if(e.code==="P2002")return res.status(409).json({error:"That stream already exists in this grade"});next(e);}});
-router.get("/grades",async(req,res,next)=>{try{const grades=await prisma.grade.findMany({where:{schoolId:req.user.schoolId},orderBy:{level:"asc"},include:{_count:{select:{streams:true}}}});res.json({grades});}catch(e){next(e);}});
+router.get("/grades",async(req,res,next)=>{try{const grades=await prisma.grade.findMany({where:{schoolId:req.user.schoolId},orderBy:{level:"asc"},include:{_count:{select:{streams:true}},streams:{select:{id:true,name:true}}}});res.json({grades});}catch(e){next(e);}});
 router.post("/initialize-grades",allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER),async(req,res,next)=>{try{
  const existing=await prisma.grade.findMany({where:{schoolId:req.user.schoolId},select:{level:true}}),present=new Set(existing.map(g=>g.level)),missing=Array.from({length:9},(_,i)=>i+1).filter(n=>!present.has(n));
  if(missing.length)await prisma.grade.createMany({data:missing.map(level=>({schoolId:req.user.schoolId,level,name:`Grade ${level}`}))});
