@@ -5,7 +5,7 @@ export function requireAuth(req, res, next) {
   const token = header.startsWith("Bearer ") ? header.slice(7) : "";
   if (!token) return res.status(401).json({ error: "Authentication required" });
   try {
-    const payload = jwt.verify(token, process.env.SESSION_SECRET);
+    const payload = jwt.verify(token, process.env.SESSION_SECRET, { issuer: "ndere-school-api", audience: "ndere-school-web" });
     req.user = { id: payload.sub, schoolId: payload.schoolId, role: payload.role };
     return next();
   } catch {
@@ -15,9 +15,7 @@ export function requireAuth(req, res, next) {
 
 export function allowRoles(...roles) {
   return (req, res, next) => {
-    if (!req.user || !roles.includes(req.user.role)) {
-      return res.status(403).json({ error: "You are not authorised to perform this action" });
-    }
+    if (!req.user || !roles.includes(req.user.role)) return res.status(403).json({ error: "You are not authorised to perform this action" });
     next();
   };
 }
