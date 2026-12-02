@@ -165,3 +165,4 @@ input,select,textarea{max-width:100%}
 .teaching-hub>.module-title-row{margin-bottom:0}
 @media(max-width:800px){.admission-steps,.curriculum-groups{grid-template-columns:1fr 1fr}.academic-hero{align-items:flex-start;flex-direction:column}.page-content{padding:18px 14px 32px}}
 @media(max-width:520px){.admission-steps,.curriculum-groups{grid-template-columns:1fr}.panel,.module-form{padding:16px}.learners-toolbar{align-items:stretch;flex-direction:column}.learner-search{max-width:none;width:100%}.academic-hero strong{font-size:29px}.hub-tabs{width:100%}.hub-tabs button{flex:1}}
+.learning-hub>.module-page,.teaching-hub>.module-page{padding:0;max-width:none}.learning-hub,.teaching-hub{gap:14px}.learning-hub>.hub-tabs,.teaching-hub>.hub-tabs{margin-bottom:2px}
