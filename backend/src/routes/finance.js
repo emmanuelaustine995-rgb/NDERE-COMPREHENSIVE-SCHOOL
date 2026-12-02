@@ -72,4 +72,15 @@ router.post("/payments/:id/verify",managers,async(req,res,next)=>{try{
  });
  res.json({message:"Payment verified and added to the learner's balance. Use the payment reference when reconciling this entry.",payment});
  }catch(e){if(e.status)return res.status(e.status).json({error:e.message});next(e);}});
+
+router.get("/payments/:id/receipt",async(req,res,next)=>{try{
+ if(![UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.BURSAR,UserRole.PARENT].includes(req.user.role))return res.status(403).json({error:"You are not authorised to view payment receipts"});
+ const payment=await prisma.payment.findFirst({where:{id:req.params.id,status:PaymentStatus.CONFIRMED,receiptNumber:{not:null},student:{schoolId:req.user.schoolId}},include:{student:{select:{id:true,schoolId:true,admissionNumber:true,firstName:true,middleName:true,lastName:true,school:{select:{name:true,county:true}},guardians:{select:{guardianId:true}}}},receivedBy:{select:{firstName:true,lastName:true}}}});
+ if(!payment)return res.status(404).json({error:"Confirmed receipt not found"});
+ if(req.user.role===UserRole.PARENT){
+  const account=await prisma.user.findFirst({where:{id:req.user.id,schoolId:req.user.schoolId,role:UserRole.PARENT,isActive:true},select:{guardianId:true}});
+  if(!account?.guardianId||!payment.student.guardians.some(x=>x.guardianId===account.guardianId))return res.status(403).json({error:"This receipt is not linked to your guardian account"});
+ }
+ res.json({receipt:{receiptNumber:payment.receiptNumber,issuedAt:payment.receiptIssuedAt,school:payment.student.school,learner:{name:[payment.student.firstName,payment.student.middleName,payment.student.lastName].filter(Boolean).join(" "),admissionNumber:payment.student.admissionNumber},amount:Number(payment.amount),currency:"KES",method:payment.method,providerReference:payment.providerReference,receivedAt:payment.receivedAt,receivedBy:payment.receivedBy?[payment.receivedBy.firstName,payment.receivedBy.lastName].join(" "):"School finance office"}});
+ }catch(e){next(e);}});
 export default router;
