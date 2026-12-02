@@ -40,6 +40,9 @@ services:
     buildCommand: npm install && npm run build -w frontend
     staticPublishPath: frontend/dist
     autoDeployTrigger: commit
+    envVars:
+      - key: VITE_API_URL
+        value: https://ndere-school-api.onrender.com
     routes:
       - type: rewrite
         source: /*
