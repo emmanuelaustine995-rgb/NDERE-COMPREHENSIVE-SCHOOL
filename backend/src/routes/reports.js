@@ -51,7 +51,7 @@ router.get("/class", reviewers, async (req, res, next) => {
     ]);
     const reports = await prisma.learnerReport.findMany({ where: { classStreamId: stream.id, academicYearId: year.id, termId: term.id }, include: { student: { select: { id: true, admissionNumber: true, firstName: true, middleName: true, lastName: true } } } });
     const assessments = allAssessments;
-    const reportMap = new Map(reports.map(x => [x.studentId, x]));
+    const reportMap = new Map((visibleSubjectIds ? [] : reports).map(x => [x.studentId, x]));
     const learners = enrollments.map(e => {
       const learnerAssessments = assessments.map(a => {
         const result = a.results.find(r => r.studentId === e.studentId);
