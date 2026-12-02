@@ -1,5 +1,6 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
+import { createHash, randomBytes } from "node:crypto";
 import jwt from "jsonwebtoken";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
@@ -54,6 +55,56 @@ router.post("/bootstrap", async (req, res, next) => {
     if (error.code === "P2034") return res.status(409).json({ error: "Setup is already being completed. Please retry once." });
     next(error);
   }
+});
+
+
+const guardianInviteLimit = rateLimit({ windowMs: 60 * 60 * 1000, limit: 8, standardHeaders: "draft-7", legacyHeaders: false });
+router.post("/guardian-invitations", requireAuth, async (req,res,next)=>{
+ try {
+  if (![UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER].includes(req.user.role)) return res.status(403).json({error:"Only the headteacher or deputy headteacher can invite a guardian"});
+  const parsed=z.object({guardianId:z.string().min(1)}).safeParse(req.body);
+  if(!parsed.success)return res.status(400).json({error:"Select a valid guardian record"});
+  const guardian=await prisma.guardian.findFirst({where:{id:parsed.data.guardianId,students:{some:{student:{schoolId:req.user.schoolId}}}},include:{user:{select:{id:true}}}});
+  if(!guardian)return res.status(404).json({error:"Guardian is not linked to a learner in this school"});
+  if(guardian.user)return res.status(409).json({error:"This guardian already has a portal account"});
+  if(!guardian.email)return res.status(400).json({error:"Add and verify the guardian's email address before sending an account invitation"});
+  const rawToken=randomBytes(32).toString("base64url");
+  const tokenHash=createHash("sha256").update(rawToken).digest("hex");
+  const expiresAt=new Date(Date.now()+48*60*60*1000);
+  const invite=await prisma.$transaction(async tx=>{
+   await tx.guardianInvite.updateMany({where:{guardianId:guardian.id,schoolId:req.user.schoolId,usedAt:null,revokedAt:null},data:{revokedAt:new Date()}});
+   const created=await tx.guardianInvite.create({data:{schoolId:req.user.schoolId,guardianId:guardian.id,createdByUserId:req.user.id,tokenHash,expiresAt}});
+   await tx.auditLog.create({data:{schoolId:req.user.schoolId,userId:req.user.id,action:"GUARDIAN_PORTAL_INVITATION_CREATED",entityType:"GuardianInvite",entityId:created.id}});
+   return created;
+  });
+  res.status(201).json({message:"Guardian invitation created. Share this one-time link privately with the verified guardian.",invite:{id:invite.id,token:rawToken,expiresAt,guardian:{firstName:guardian.firstName,lastName:guardian.lastName,email:guardian.email}}});
+ } catch(e){next(e);}
+});
+router.post("/guardian-invitations/accept", guardianInviteLimit, async(req,res,next)=>{
+ try {
+  const parsed=z.object({token:z.string().min(30).max(200),password:z.string().min(12).max(128)}).safeParse(req.body);
+  if(!parsed.success)return res.status(400).json({error:"The invitation or password is invalid. Use a password of at least 12 characters."});
+  const tokenHash=createHash("sha256").update(parsed.data.token).digest("hex");
+  const now=new Date();
+  const invite=await prisma.guardianInvite.findFirst({where:{tokenHash,usedAt:null,revokedAt:null,expiresAt:{gt:now}},include:{guardian:true,school:true}});
+  if(!invite)return res.status(400).json({error:"This invitation is invalid, expired or already used. Ask the school for a new invitation."});
+  if(invite.guardian.userId)return res.status(409).json({error:"A portal account already exists for this guardian"});
+  const email=invite.guardian.email?.trim().toLowerCase();
+  if(!email)return res.status(400).json({error:"The school must add a verified email address before this invitation can be accepted"});
+  const passwordHash=await bcrypt.hash(parsed.data.password,12);
+  const result=await prisma.$transaction(async tx=>{
+   const claimed=await tx.guardianInvite.updateMany({where:{id:invite.id,usedAt:null,revokedAt:null,expiresAt:{gt:now}},data:{usedAt:now}});
+   if(claimed.count!==1)throw Object.assign(new Error("This invitation has already been used or expired"),{status:409});
+   const user=await tx.user.create({data:{schoolId:invite.schoolId,guardianId:invite.guardianId,email,passwordHash,firstName:invite.guardian.firstName,lastName:invite.guardian.lastName,role:UserRole.PARENT},select:{id:true,schoolId:true,guardianId:true,email:true,firstName:true,lastName:true,role:true}});
+   await tx.auditLog.create({data:{schoolId:invite.schoolId,userId:user.id,action:"GUARDIAN_PORTAL_ACCOUNT_ACTIVATED",entityType:"User",entityId:user.id}});
+   return user;
+  },{isolationLevel:"Serializable"});
+  res.status(201).json({message:"Guardian portal account activated",token:issueToken(result),expiresIn:28800,user:result});
+ }catch(e){
+  if(e.code==="P2002")return res.status(409).json({error:"An account already uses this email address"});
+  if(e.code==="P2034"||e.status)return res.status(e.status||409).json({error:e.message||"Invitation is already being accepted"});
+  next(e);
+ }
 });
 
 router.post("/login", loginLimit, async (req, res, next) => {
