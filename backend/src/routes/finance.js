@@ -26,7 +26,7 @@ router.get("/summary",managers,async(req,res,next)=>{try{
  const students=await prisma.student.findMany({where:{schoolId,isActive:true},select:{id:true,admissionNumber:true,firstName:true,middleName:true,lastName:true,feeCharges:{select:{amount:true}},payments:{where:{status:PaymentStatus.CONFIRMED},select:{amount:true}}},orderBy:{lastName:"asc"}});
  let billed=0,collected=0;
  const rows=students.map(s=>{const charged=s.feeCharges.reduce((n,x)=>n+Number(x.amount),0),paid=s.payments.reduce((n,x)=>n+Number(x.amount),0);billed+=charged;collected+=paid;return {id:s.id,admissionNumber:s.admissionNumber,name:[s.firstName,s.middleName,s.lastName].filter(Boolean).join(" "),charged,paid,balance:Math.max(0,charged-paid),credit:Math.max(0,paid-charged)};});
- const payments=await prisma.payment.findMany({where:{student:{schoolId}},orderBy:{createdAt:"desc"},take:30,select:{id:true,amount:true,method:true,status:true,providerReference:true,payerPhone:true,createdAt:true,receivedAt:true,student:{select:{admissionNumber:true,firstName:true,lastName:true}}}});
+ const payments=await prisma.payment.findMany({where:{student:{schoolId}},orderBy:{createdAt:"desc"},take:30,select:{id:true,amount:true,method:true,status:true,providerReference:true,receiptNumber:true,receiptIssuedAt:true,payerPhone:true,createdAt:true,receivedAt:true,student:{select:{admissionNumber:true,firstName:true,lastName:true}}}});
  res.json({summary:{learners:students.length,billed,collected,outstanding:Math.max(0,billed-collected),credit:Math.max(0,collected-billed)},accounts:rows,payments});
  }catch(e){next(e);}});
 
