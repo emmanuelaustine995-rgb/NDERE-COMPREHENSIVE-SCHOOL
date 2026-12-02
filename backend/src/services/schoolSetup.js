@@ -28,7 +28,7 @@ function utcDate(year, month, day) {
  * calendar year/terms on demand. Safe to call repeatedly.
  */
 export async function ensureSchoolSetup(prisma, schoolId, now = new Date()) {
-  const yearNumber = now.getUTCFullYear();
+  const yearNumber = Number(new Intl.DateTimeFormat("en-KE", { timeZone: "Africa/Nairobi", year: "numeric" }).format(now));
   const yearName = String(yearNumber);
   return prisma.$transaction(async (tx) => {
     const grades = [];
