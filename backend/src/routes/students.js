@@ -4,7 +4,7 @@ import { z } from "zod";
 import { requireAuth, allowRoles } from "../middleware/auth.js";
 import { ensureSchoolSetup } from "../services/schoolSetup.js";
 const router=Router(), prisma=new PrismaClient();
-const canManage=allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.CLASS_TEACHER);
+const canManage=allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.HOD,UserRole.CLASS_TEACHER);
 const canViewDirectory=allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.BURSAR,UserRole.CLASS_TEACHER,UserRole.TEACHER);
 const schema=z.object({
  firstName:z.string().trim().min(1).max(80),
@@ -18,6 +18,18 @@ const schema=z.object({
  }).optional()
 });
 router.use(requireAuth);
+router.get("/admission-classes",allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.HOD,UserRole.CLASS_TEACHER),async(req,res,next)=>{try{
+ await ensureSchoolSetup(prisma,req.user.schoolId);
+ const year=await prisma.academicYear.findFirst({where:{schoolId:req.user.schoolId,isCurrent:true},select:{id:true}});
+ let allowedIds=null;
+ if(req.user.role===UserRole.CLASS_TEACHER){
+  const profile=await prisma.teacherProfile.findUnique({where:{userId:req.user.id}});
+  const assigned=profile&&year?await prisma.classTeacherAssignment.findMany({where:{teacherProfileId:profile.id,academicYearId:year.id},select:{classStreamId:true}}):[];
+  allowedIds=assigned.map(x=>x.classStreamId);
+ }
+ const grades=await prisma.grade.findMany({where:{schoolId:req.user.schoolId},orderBy:{level:"asc"},include:{streams:{where:allowedIds?{id:{in:allowedIds}}:{},select:{id:true,name:true}}}});
+ res.json({grades:grades.filter(g=>g.streams.length>0).map(g=>({id:g.id,name:g.name,level:g.level,streams:g.streams}))});
+ }catch(e){next(e);}});
 router.get("/",canViewDirectory,async(req,res,next)=>{try{
  const page=Math.max(1,Math.min(10000,Number.parseInt(req.query.page,10)||1)),pageSize=Math.max(1,Math.min(50,Number.parseInt(req.query.pageSize,10)||20)),search=String(req.query.search||"").trim().slice(0,80);
  const where={schoolId:req.user.schoolId,...(search?{OR:[{admissionNumber:{contains:search,mode:"insensitive"}},{firstName:{contains:search,mode:"insensitive"}},{lastName:{contains:search,mode:"insensitive"}}]}:{})};
@@ -59,6 +71,11 @@ router.post("/",canManage,async(req,res,next)=>{try{
  const stream=await prisma.classStream.findFirst({
   where:{id:d.classStreamId,grade:{schoolId:req.user.schoolId}}
  });
+ if(req.user.role===UserRole.CLASS_TEACHER){
+  const profile=await prisma.teacherProfile.findUnique({where:{userId:req.user.id}});
+  const assigned=profile&&await prisma.classTeacherAssignment.findFirst({where:{teacherProfileId:profile.id,classStreamId:d.classStreamId,academicYearId:setup.year.id}});
+  if(!assigned)return res.status(403).json({error:"As a class teacher, you can only admit learners into your assigned class."});
+ }
  if(!stream)return res.status(404).json({error:"Select a valid class in this school."});
  const student=await prisma.$transaction(async tx=>{
   const year=Number(setup.year.name);
