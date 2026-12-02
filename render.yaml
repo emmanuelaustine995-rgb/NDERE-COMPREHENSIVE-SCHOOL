@@ -30,6 +30,8 @@ services:
           property: connectionString
       - key: SESSION_SECRET
         generateValue: true
+      - key: BOOTSTRAP_SECRET
+        generateValue: true
 
   - type: web
     name: ndere-school-web
