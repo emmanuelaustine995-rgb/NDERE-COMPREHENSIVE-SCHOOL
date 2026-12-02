@@ -68,34 +68,67 @@ function SignIn({ onSignedIn }) {
 }
 
 function StudentsPage({token}) {
- const [students,setStudents]=useState([]),[grades,setGrades]=useState([]),[years,setYears]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[search,setSearch]=useState(""),[showForm,setShowForm]=useState(false),[saving,setSaving]=useState(false),[notice,setNotice]=useState("");
- const [form,setForm]=useState({admissionNumber:"",firstName:"",middleName:"",lastName:"",dateOfBirth:"",gender:"",classStreamId:"",academicYearId:"",guardianFirstName:"",guardianLastName:"",guardianPhone:"",relationship:"Parent"});
- const headers={Authorization:`Bearer ${token}`},streams=grades.flatMap(g=>(g.streams||[]).map(x=>({id:x.id,label:`${g.name} · ${x.name}`})));
+ const [students,setStudents]=useState([]),[grades,setGrades]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[search,setSearch]=useState(""),[showForm,setShowForm]=useState(false),[saving,setSaving]=useState(false),[notice,setNotice]=useState("");
+ const [form,setForm]=useState({admissionNumber:"",firstName:"",middleName:"",lastName:"",dateOfBirth:"",gender:"",classStreamId:"",guardianFirstName:"",guardianLastName:"",guardianPhone:"",relationship:"Parent"});
+ const headers={Authorization:`Bearer ${token}`},streams=grades.flatMap(g=>(g.streams||[]).map(x=>({id:x.id,label:(g.streams||[]).length>1?`${g.name} · ${x.name}`:g.name})));
  async function load(){
   setLoading(true);setError("");
-  try{const rs=await Promise.all([fetch(`${API_BASE}/api/students?search=${encodeURIComponent(search)}`,{headers}),fetch(API_BASE+"/api/academics/grades",{headers}),fetch(API_BASE+"/api/academics/years",{headers})]);const ds=await Promise.all(rs.map(r=>r.json()));const bad=rs.findIndex(r=>!r.ok);if(bad>=0)throw new Error(ds[bad].error||"Could not load admission setup");setStudents(ds[0].students||[]);setGrades(ds[1].grades||[]);setYears(ds[2].years||[]);setForm(v=>({...v,academicYearId:v.academicYearId||ds[2].years?.find(y=>y.isCurrent)?.id||ds[2].years?.[0]?.id||""}));}
+  try{const rs=await Promise.all([fetch(`${API_BASE}/api/students?search=${encodeURIComponent(search)}`,{headers}),fetch(API_BASE+"/api/academics/grades",{headers})]);const ds=await Promise.all(rs.map(r=>r.json()));const bad=rs.findIndex(r=>!r.ok);if(bad>=0)throw new Error(ds[bad].error||"Could not load learner records");setStudents(ds[0].students||[]);setGrades(ds[1].grades||[]);}
   catch(e){setError(e.message);}finally{setLoading(false);}
  }
  useEffect(()=>{load();},[]);
  async function save(e){
   e.preventDefault();setSaving(true);setError("");setNotice("");
-  const payload={admissionNumber:form.admissionNumber,firstName:form.firstName,middleName:form.middleName||undefined,lastName:form.lastName,dateOfBirth:form.dateOfBirth||undefined,gender:form.gender||undefined,classStreamId:form.classStreamId,academicYearId:form.academicYearId};
+  const payload={admissionNumber:form.admissionNumber,firstName:form.firstName,middleName:form.middleName||undefined,lastName:form.lastName,dateOfBirth:form.dateOfBirth||undefined,gender:form.gender||undefined,classStreamId:form.classStreamId};
   if(form.guardianFirstName||form.guardianLastName||form.guardianPhone)payload.guardian={firstName:form.guardianFirstName,lastName:form.guardianLastName,phone:form.guardianPhone,relationship:form.relationship};
-  try{const r=await fetch(API_BASE+"/api/students",{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not register learner");setNotice("Learner registered and enrolled in the selected class.");setForm({admissionNumber:"",firstName:"",middleName:"",lastName:"",dateOfBirth:"",gender:"",classStreamId:"",academicYearId:form.academicYearId,guardianFirstName:"",guardianLastName:"",guardianPhone:"",relationship:"Parent"});setShowForm(false);await load();}
+  try{const r=await fetch(API_BASE+"/api/students",{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not register learner");setNotice("Learner registered and enrolled in the selected class for the current academic year.");setForm({admissionNumber:"",firstName:"",middleName:"",lastName:"",dateOfBirth:"",gender:"",classStreamId:"",guardianFirstName:"",guardianLastName:"",guardianPhone:"",relationship:"Parent"});setShowForm(false);await load();}
   catch(e){setError(e.message);}finally{setSaving(false);}
  }
  return <div className="module-page">
-  <div className="module-title-row"><div><p className="eyebrow">LEARNER MANAGEMENT</p><h1>Students & admissions</h1><p className="muted">Every new admission is placed directly into a selected grade, class stream and academic year.</p></div><button className="primary-action" onClick={()=>setShowForm(!showForm)}><Users size={16}/>{showForm?"Close form":"Register learner"}</button></div>
+  <div className="module-title-row"><div><p className="eyebrow">LEARNER MANAGEMENT</p><h1>Students & admissions</h1><p className="muted">Register each learner once and place them directly in their Grade 1–9 class. The current academic year is assigned automatically.</p></div><button className="primary-action" onClick={()=>setShowForm(!showForm)}><Users size={16}/>{showForm?"Close form":"Register learner"}</button></div>
   {notice&&<div className="module-success">{notice}</div>}{error&&<div className="module-error">{error}</div>}
-  {showForm&&<form className="module-form" onSubmit={save}><div className="panel-heading"><div><h2>New learner admission & class placement</h2><p>Registration and enrolment are saved together as one operation.</p></div></div>
+  {showForm&&<form className="module-form" onSubmit={save}><div className="panel-heading"><div><h2>New learner admission</h2><p>Class placement and admission are saved together.</p></div></div>
    <div className="form-grid"><label>Admission number *<input required maxLength="40" value={form.admissionNumber} onChange={e=>setForm({...form,admissionNumber:e.target.value})}/></label><label>First name *<input required value={form.firstName} onChange={e=>setForm({...form,firstName:e.target.value})}/></label><label>Middle name<input value={form.middleName} onChange={e=>setForm({...form,middleName:e.target.value})}/></label><label>Last name *<input required value={form.lastName} onChange={e=>setForm({...form,lastName:e.target.value})}/></label><label>Date of birth<input type="date" value={form.dateOfBirth} onChange={e=>setForm({...form,dateOfBirth:e.target.value})}/></label><label>Gender<select value={form.gender} onChange={e=>setForm({...form,gender:e.target.value})}><option value="">Not specified</option><option value="FEMALE">Female</option><option value="MALE">Male</option><option value="OTHER">Other</option></select></label>
-   <label>Academic year *<select required value={form.academicYearId} onChange={e=>setForm({...form,academicYearId:e.target.value})}><option value="">Select year</option>{years.map(y=><option key={y.id} value={y.id}>{y.name}{y.isCurrent?" · Current":""}</option>)}</select></label><label>Grade / class stream *<select required value={form.classStreamId} onChange={e=>setForm({...form,classStreamId:e.target.value})}><option value="">Select class</option>{streams.map(x=><option key={x.id} value={x.id}>{x.label}</option>)}</select></label></div>
+   <label>Grade / class *<select required value={form.classStreamId} onChange={e=>setForm({...form,classStreamId:e.target.value})}><option value="">Select class</option>{streams.map(x=><option key={x.id} value={x.id}>{x.label}</option>)}</select></label></div>
    <div className="form-subheading">Parent / guardian (optional)</div><div className="form-grid"><label>First name<input value={form.guardianFirstName} onChange={e=>setForm({...form,guardianFirstName:e.target.value})}/></label><label>Last name<input value={form.guardianLastName} onChange={e=>setForm({...form,guardianLastName:e.target.value})}/></label><label>Phone number<input type="tel" value={form.guardianPhone} onChange={e=>setForm({...form,guardianPhone:e.target.value})}/></label><label>Relationship<input value={form.relationship} onChange={e=>setForm({...form,relationship:e.target.value})}/></label></div>
-   {(!years.length||!streams.length)&&<div className="module-error">Before admitting learners, configure Grades and class streams and create an academic year in Academics.</div>}
-   <div className="form-actions"><button type="button" className="secondary-action" onClick={()=>setShowForm(false)}>Cancel</button><button className="primary-action" disabled={saving||!years.length||!streams.length}>{saving?"Saving…":"Register & enrol learner"}</button></div>
+   {!streams.length&&<div className="module-error">Class records are being prepared. Refresh this page shortly.</div>}
+   <div className="form-actions"><button type="button" className="secondary-action" onClick={()=>setShowForm(false)}>Cancel</button><button className="primary-action" disabled={saving||!streams.length}>{saving?"Saving…":"Register learner"}</button></div>
   </form>}
   <section className="panel learners-panel"><div className="learners-toolbar"><div><h2>Registered learners</h2><p>{students.length} learner records shown</p></div><div className="learner-search"><Search size={16}/><input placeholder="Search name or admission no." value={search} onChange={e=>setSearch(e.target.value)} onKeyDown={e=>e.key==="Enter"&&load()}/><button onClick={load}>Search</button></div></div>
-   {loading?<p className="empty-state">Loading learner records…</p>:students.length===0?<p className="empty-state">No learner records found. Register the first learner when authorised to do so.</p>:<div className="table-scroll"><table className="learner-table"><thead><tr><th>Admission no.</th><th>Learner</th><th>Class</th><th>Parent / guardian</th><th>Status</th></tr></thead><tbody>{students.map(x=><tr key={x.id}><td>{x.admissionNumber}</td><td><strong>{x.firstName} {x.middleName||""} {x.lastName}</strong></td><td>{x.enrollments?.[0]?.classStream?`${x.enrollments[0].classStream.grade.name} · ${x.enrollments[0].classStream.name}`:"Not assigned"}</td><td>{x.guardians?.[0]?.guardian?`${x.guardians[0].guardian.firstName} ${x.guardians[0].guardian.lastName}`:"—"}</td><td><span className="status-pill">{x.isActive?"Active":"Inactive"}</span></td></tr>)}</tbody></table></div>}
+   {loading?<p className="empty-state">Loading learner records…</p>:students.length===0?<p className="empty-state">No learner records found. Register the first learner when authorised to do so.</p>:<div className="table-scroll"><table className="learner-table"><thead><tr><th>Admission no.</th><th>Learner</th><th>Class</th><th>Parent / guardian</th><th>Status</th></tr></thead><tbody>{students.map(x=><tr key={x.id}><td>{x.admissionNumber}</td><td><strong>{x.firstName} {x.middleName||""} {x.lastName}</strong></td><td>{x.enrollments?.[0]?.classStream?x.enrollments[0].classStream.grade.name+((x.enrollments[0].classStream.grade.level&&x.enrollments[0].classStream.name!=="A")?` · ${x.enrollments[0].classStream.name}`:""):"Not assigned"}</td><td>{x.guardians?.[0]?.guardian?`${x.guardians[0].guardian.firstName} ${x.guardians[0].guardian.lastName}`:"—"}</td><td><span className="status-pill">{x.isActive?"Active":"Inactive"}</span></td></tr>)}</tbody></table></div>}
+  </section>
+ </div>;
+}
+
+function AcademicsPage({token}) {
+ const [grades,setGrades]=useState([]),[years,setYears]=useState([]),[subjectGroups,setSubjectGroups]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState("");
+ const headers={Authorization:`Bearer ${token}`};
+ async function load(){
+  setLoading(true);setError("");
+  try{
+   const [g,y,s1,s4,s7]=await Promise.all([
+    fetch(`${API_BASE}/api/academics/grades`,{headers}),fetch(`${API_BASE}/api/academics/years`,{headers}),
+    fetch(`${API_BASE}/api/academics/subjects?gradeLevel=1`,{headers}),fetch(`${API_BASE}/api/academics/subjects?gradeLevel=4`,{headers}),fetch(`${API_BASE}/api/academics/subjects?gradeLevel=7`,{headers})
+   ]);
+   const ds=await Promise.all([g,y,s1,s4,s7].map(r=>r.json()));const bad=[g,y,s1,s4,s7].findIndex(r=>!r.ok);if(bad>=0)throw new Error(ds[bad].error||"Could not load the school curriculum");
+   setGrades(ds[0].grades||[]);setYears(ds[1].years||[]);
+   setSubjectGroups([{title:"Lower primary · Grades 1–3",subjects:ds[2].subjects||[]},{title:"Upper primary · Grades 4–6",subjects:ds[3].subjects||[]},{title:"Junior school · Grades 7–9",subjects:ds[4].subjects||[]}]);
+  }catch(e){setError(e.message);}finally{setLoading(false);}
+ }
+ useEffect(()=>{load();},[]);
+ const current=years.find(y=>y.isCurrent)||years[0];
+ const terms=current?.terms||[];
+ return <div className="module-page">
+  <div className="module-title-row"><div><p className="eyebrow">KENYAN CBC / CBE</p><h1>Academic structure</h1><p className="muted">Grades, classes, learning areas and the academic year are prepared automatically by the system.</p></div><span className="status-pill">System managed</span></div>
+  {error&&<div className="module-error">{error}</div>}
+  <section className="panel"><div className="panel-heading"><div><h2>Current academic year</h2><p>Changes automatically when the calendar year changes.</p></div><strong className="progress-label">{current?.name||"Preparing…"}</strong></div>
+   <div className="term-summary-grid">{["Term 1","Term 2","Term 3"].map(name=>{const t=terms.find(x=>x.name===name);return <div className="term-summary-card" key={name}><strong>{name}</strong><span>{t?"Dates managed by the school calendar":"Preparing term…"}</span></div>;})}</div>
+  </section>
+  <section className="panel"><div className="panel-heading"><div><h2>School classes</h2><p>All nine grades are already available. One default class is created for each grade.</p></div><span className="progress-label">{grades.length} / 9 grades</span></div>
+   {loading?<p className="empty-state">Loading classes…</p>:<div className="grade-grid">{Array.from({length:9},(_,i)=>grades.find(g=>g.level===i+1)).map((g,i)=><div className="grade-card" key={i}><span>{i<3?"LOWER PRIMARY":i<6?"UPPER PRIMARY":"JUNIOR SCHOOL"}</span><strong>{g?.name||`Grade ${i+1}`}</strong><small>{g?((g._count?.streams||0)>1?`${g._count.streams} class streams`:"Class ready"):"Preparing…"}</small></div>)}</div>}
+  </section>
+  <section className="panel"><div className="panel-heading"><div><h2>Kenyan curriculum learning areas</h2><p>Preloaded from KICD curriculum designs. Religious education and language options depend on learner choice and school offering.</p></div></div>
+   <div className="curriculum-groups">{subjectGroups.map(group=><div className="curriculum-group" key={group.title}><h3>{group.title}</h3><div className="curriculum-tags">{group.subjects.map(subject=><span key={subject.id}>{subject.name}</span>)}</div></div>)}</div>
   </section>
  </div>;
 }
