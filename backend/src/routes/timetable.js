@@ -13,8 +13,12 @@ router.get("/",teaching,async(req,res,next)=>{try{
  else where.academicYear={schoolId:req.user.schoolId};
  if([UserRole.TEACHER,UserRole.CLASS_TEACHER].includes(req.user.role)){
   const profile=await prisma.teacherProfile.findUnique({where:{userId:req.user.id}});
-  const assignments=profile?await prisma.teacherAssignment.findMany({where:{teacherProfileId:profile.id,...(academicYearId?{academicYearId:String(academicYearId)}:{academicYear:{schoolId:req.user.schoolId,isCurrent:true}})},select:{classStreamId:true}}):[];
-  const allowedIds=[...new Set(assignments.map(x=>x.classStreamId))];
+  const yearFilter=academicYearId?{academicYearId:String(academicYearId)}:{academicYear:{schoolId:req.user.schoolId,isCurrent:true}};
+  const [assignments,classTeacherAssignments]=profile?await Promise.all([
+   prisma.teacherAssignment.findMany({where:{teacherProfileId:profile.id,...yearFilter},select:{classStreamId:true}}),
+   prisma.classTeacherAssignment.findMany({where:{teacherProfileId:profile.id,...yearFilter},select:{classStreamId:true}})
+  ]):[[],[]];
+  const allowedIds=[...new Set([...assignments,...classTeacherAssignments].map(x=>x.classStreamId))];
   if(classStreamId&&!allowedIds.includes(String(classStreamId)))return res.status(403).json({error:"You are not assigned to this class timetable"});
   where.classStreamId={in:allowedIds};
  }
