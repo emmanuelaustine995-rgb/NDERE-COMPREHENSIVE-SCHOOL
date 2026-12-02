@@ -37,7 +37,14 @@ router.get("/report/:studentId",teaching,async(req,res,next)=>{try{
  if(!student)return res.status(404).json({error:"Learner not found"});
  const enrollment=student.enrollments[0];
  if(!enrollment)return res.status(404).json({error:"No matching class enrolment found"});
- const results=await prisma.assessmentResult.findMany({where:{studentId,assessment:{academicYearId:enrollment.academicYearId,classStreamId:enrollment.classStreamId}},include:{assessment:{include:{subject:{select:{name:true}},term:{select:{name:true}}}}},orderBy:{assessment:{assessmentDate:"asc"}}});
+ let assignedSubjectIds=null;
+ if([UserRole.TEACHER,UserRole.CLASS_TEACHER].includes(req.user.role)){
+  const profile=await prisma.teacherProfile.findUnique({where:{userId:req.user.id}});
+  const assignments=profile?await prisma.teacherAssignment.findMany({where:{teacherProfileId:profile.id,classStreamId:enrollment.classStreamId,academicYearId:enrollment.academicYearId},select:{subjectId:true}}):[];
+  assignedSubjectIds=[...new Set(assignments.map(x=>x.subjectId))];
+  if(!assignedSubjectIds.length)return res.status(403).json({error:"You are not assigned to this learner's current class"});
+ }
+ const results=await prisma.assessmentResult.findMany({where:{studentId,assessment:{academicYearId:enrollment.academicYearId,classStreamId:enrollment.classStreamId,...(assignedSubjectIds?{subjectId:{in:assignedSubjectIds}}:{})}},include:{assessment:{include:{subject:{select:{name:true}},term:{select:{name:true}}}}},orderBy:{assessment:{assessmentDate:"asc"}}});
  const grouped={};for(const r of results){const k=r.assessment.subject.name;(grouped[k]??=[]).push({assessment:r.assessment.title,kind:r.assessment.kind,date:r.assessment.assessmentDate,score:r.score===null?null:Number(r.score),maxScore:r.assessment.maxScore===null?null:Number(r.assessment.maxScore),achievement:r.achievement,teacherComment:r.teacherComment,term:r.assessment.term?.name||null});}
  res.json({report:{student:{admissionNumber:student.admissionNumber,name:[student.firstName,student.middleName,student.lastName].filter(Boolean).join(" ")},className:enrollment.classStream.grade.name+" "+enrollment.classStream.name,academicYear:enrollment.academicYear.name,subjects:grouped}});
  }catch(e){next(e);}});
