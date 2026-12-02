@@ -55,6 +55,14 @@ enum PaymentStatus {
   REVERSED
 }
 
+enum LearnerReportStatus {
+  DRAFT
+  SUBMITTED
+  RETURNED
+  APPROVED
+  RELEASED
+}
+
 model School {
   id            String        @id @default(cuid())
   name          String
@@ -117,6 +125,7 @@ model Student {
   enrollments     Enrollment[]
   attendance      Attendance[]
   assessmentResults AssessmentResult[]
+  termReports LearnerReport[]
   feeAccounts    FeeAccount[]
   feeCharges     FeeCharge[]
   payments       Payment[]
@@ -172,6 +181,7 @@ model ClassStream {
   assignments TeacherAssignment[]
   classTeacherAssignments ClassTeacherAssignment[]
   timetableEntries TimetableEntry[]
+  termReports LearnerReport[]
 
   @@unique([gradeId, name])
 }
@@ -190,6 +200,7 @@ model AcademicYear {
   assignments TeacherAssignment[]
   classTeacherAssignments ClassTeacherAssignment[]
   timetableEntries TimetableEntry[]
+  termReports LearnerReport[]
 
   @@unique([schoolId, name])
 }
@@ -202,6 +213,7 @@ model Term {
   endDate       DateTime
   academicYear  AcademicYear @relation(fields: [academicYearId], references: [id])
   assessments   Assessment[]
+  termReports   LearnerReport[]
 
   @@unique([academicYearId, name])
 }
@@ -320,6 +332,33 @@ model AssessmentResult {
   student      Student    @relation(fields: [studentId], references: [id])
 
   @@unique([assessmentId, studentId])
+}
+
+
+model LearnerReport {
+  id                  String             @id @default(cuid())
+  studentId           String
+  classStreamId       String
+  academicYearId      String
+  termId              String
+  status              LearnerReportStatus @default(DRAFT)
+  classTeacherComment String?
+  headteacherComment  String?
+  attendancePresent   Int                @default(0)
+  attendanceAbsent    Int                @default(0)
+  createdById         String
+  reviewedById        String?
+  approvedById        String?
+  releasedAt          DateTime?
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+  student             Student            @relation(fields: [studentId], references: [id])
+  classStream         ClassStream        @relation(fields: [classStreamId], references: [id])
+  academicYear        AcademicYear       @relation(fields: [academicYearId], references: [id])
+  term                Term               @relation(fields: [termId], references: [id])
+
+  @@unique([studentId, academicYearId, termId])
+  @@index([classStreamId, academicYearId, termId, status])
 }
 
 model FeeAccount {
