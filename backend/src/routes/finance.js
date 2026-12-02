@@ -70,7 +70,7 @@ router.post("/payments/:id/verify",managers,async(req,res,next)=>{try{
   await tx.auditLog.create({data:{schoolId:req.user.schoolId,userId:req.user.id,action:"PAYMENT_CONFIRMED",entityType:"Payment",entityId:updated.id,details:{amount:Number(updated.amount),reference:updated.providerReference}}});
   return updated;
  });
- res.json({message:"Payment verified and added to the learner's balance. Use the payment reference when reconciling this entry.",payment});
+ res.json({message:"Payment verified and official receipt issued. The receipt number is now part of the permanent finance record.",payment});
  }catch(e){if(e.status)return res.status(e.status).json({error:e.message});next(e);}});
 
 router.get("/payments/:id/receipt",async(req,res,next)=>{try{
