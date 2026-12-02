@@ -1,0 +1,31 @@
+import { Router } from "express";
+import { PrismaClient, UserRole } from "@prisma/client";
+import { z } from "zod";
+import { requireAuth, allowRoles } from "../middleware/auth.js";
+const router=Router(), prisma=new PrismaClient();
+const canManage=allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.CLASS_TEACHER);
+const schema=z.object({
+ admissionNumber:z.string().trim().min(1).max(40),firstName:z.string().trim().min(1).max(80),
+ middleName:z.string().trim().max(80).optional(),lastName:z.string().trim().min(1).max(80),
+ dateOfBirth:z.string().date().optional(),gender:z.enum(["FEMALE","MALE","OTHER"]).optional(),
+ admissionDate:z.string().date().optional(),
+ guardian:z.object({firstName:z.string().trim().min(1).max(80),lastName:z.string().trim().min(1).max(80),phone:z.string().trim().min(7).max(25),email:z.string().trim().email().max(254).optional(),relationship:z.string().trim().max(40).optional()}).optional()
+});
+router.use(requireAuth);
+router.get("/",async(req,res,next)=>{try{
+ const page=Math.max(1,Math.min(10000,Number.parseInt(req.query.page,10)||1)),pageSize=Math.max(1,Math.min(50,Number.parseInt(req.query.pageSize,10)||20)),search=String(req.query.search||"").trim().slice(0,80);
+ const where={schoolId:req.user.schoolId,...(search?{OR:[{admissionNumber:{contains:search,mode:"insensitive"}},{firstName:{contains:search,mode:"insensitive"}},{lastName:{contains:search,mode:"insensitive"}}]}:{})};
+ const [students,total]=await Promise.all([prisma.student.findMany({where,orderBy:[{lastName:"asc"},{firstName:"asc"}],skip:(page-1)*pageSize,take:pageSize,select:{id:true,admissionNumber:true,firstName:true,middleName:true,lastName:true,admissionDate:true,isActive:true,guardians:{select:{isPrimary:true,guardian:{select:{firstName:true,lastName:true,phone:true,relationship:true}}}},enrollments:{where:{status:"ACTIVE"},take:1,select:{classStream:{select:{name:true,grade:{select:{name:true,level:true}}}}}}}}),prisma.student.count({where})]);
+ res.json({students,pagination:{page,pageSize,total,pages:Math.ceil(total/pageSize)}});
+ }catch(e){next(e);}});
+router.post("/",canManage,async(req,res,next)=>{try{
+ const p=schema.safeParse(req.body);if(!p.success)return res.status(400).json({error:"Please check the learner details",details:p.error.flatten()});const d=p.data;
+ const student=await prisma.$transaction(async tx=>{
+ const created=await tx.student.create({data:{schoolId:req.user.schoolId,admissionNumber:d.admissionNumber,firstName:d.firstName,middleName:d.middleName||null,lastName:d.lastName,dateOfBirth:d.dateOfBirth?new Date(d.dateOfBirth+"T00:00:00.000Z"):null,gender:d.gender||null,admissionDate:d.admissionDate?new Date(d.admissionDate+"T00:00:00.000Z"):undefined}});
+ if(d.guardian){const g=await tx.guardian.create({data:{firstName:d.guardian.firstName,lastName:d.guardian.lastName,phone:d.guardian.phone,email:d.guardian.email||null,relationship:d.guardian.relationship||null}});await tx.studentGuardian.create({data:{studentId:created.id,guardianId:g.id,isPrimary:true}});}
+ await tx.auditLog.create({data:{schoolId:req.user.schoolId,userId:req.user.id,action:"LEARNER_ADMITTED",entityType:"Student",entityId:created.id}});
+ return tx.student.findUnique({where:{id:created.id},select:{id:true,admissionNumber:true,firstName:true,middleName:true,lastName:true,admissionDate:true}});
+ });
+ res.status(201).json({message:"Learner registered successfully",student});
+ }catch(e){if(e.code==="P2002")return res.status(409).json({error:"That admission number is already in use at this school"});next(e);}});
+export default router;
