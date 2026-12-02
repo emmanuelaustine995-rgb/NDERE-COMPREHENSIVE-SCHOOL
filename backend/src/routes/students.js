@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireAuth, allowRoles } from "../middleware/auth.js";
 const router=Router(), prisma=new PrismaClient();
 const canManage=allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.CLASS_TEACHER);
+const canViewDirectory=allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.BURSAR,UserRole.CLASS_TEACHER,UserRole.TEACHER);
 const schema=z.object({
  admissionNumber:z.string().trim().min(1).max(40),firstName:z.string().trim().min(1).max(80),
  middleName:z.string().trim().max(80).optional(),lastName:z.string().trim().min(1).max(80),
@@ -12,7 +13,7 @@ const schema=z.object({
  guardian:z.object({firstName:z.string().trim().min(1).max(80),lastName:z.string().trim().min(1).max(80),phone:z.string().trim().min(7).max(25),email:z.string().trim().email().max(254).optional(),relationship:z.string().trim().max(40).optional()}).optional()
 });
 router.use(requireAuth);
-router.get("/",async(req,res,next)=>{try{
+router.get("/",canViewDirectory,async(req,res,next)=>{try{
  const page=Math.max(1,Math.min(10000,Number.parseInt(req.query.page,10)||1)),pageSize=Math.max(1,Math.min(50,Number.parseInt(req.query.pageSize,10)||20)),search=String(req.query.search||"").trim().slice(0,80);
  const where={schoolId:req.user.schoolId,...(search?{OR:[{admissionNumber:{contains:search,mode:"insensitive"}},{firstName:{contains:search,mode:"insensitive"}},{lastName:{contains:search,mode:"insensitive"}}]}:{})};
  const [students,total]=await Promise.all([prisma.student.findMany({where,orderBy:[{lastName:"asc"},{firstName:"asc"}],skip:(page-1)*pageSize,take:pageSize,select:{id:true,admissionNumber:true,firstName:true,middleName:true,lastName:true,admissionDate:true,isActive:true,guardians:{select:{isPrimary:true,guardian:{select:{firstName:true,lastName:true,phone:true,relationship:true}}}},enrollments:{where:{status:"ACTIVE"},take:1,select:{classStream:{select:{name:true,grade:{select:{name:true,level:true}}}}}}}}),prisma.student.count({where})]);
