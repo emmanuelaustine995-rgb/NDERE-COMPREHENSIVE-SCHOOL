@@ -87,6 +87,7 @@ router.post("/assessments",teachingRoles,async(req,res,next)=>{try{
 router.get("/assessments/:id/results",teachingRoles,async(req,res,next)=>{try{
  const assessment=await prisma.assessment.findFirst({where:{id:req.params.id,classStream:{grade:{schoolId:req.user.schoolId}}},include:{results:{include:{student:{select:{id:true,admissionNumber:true,firstName:true,lastName:true}}}},classStream:{select:{id:true,name:true}}}});
  if(!assessment)return res.status(404).json({error:"Assessment not found"});
+ if([UserRole.TEACHER,UserRole.CLASS_TEACHER].includes(req.user.role)){const profile=await prisma.teacherProfile.findUnique({where:{userId:req.user.id}});const assigned=profile&&await prisma.teacherAssignment.findFirst({where:{teacherProfileId:profile.id,classStreamId:assessment.classStreamId,subjectId:assessment.subjectId,academicYearId:assessment.academicYearId}});if(!assigned)return res.status(403).json({error:"You are not assigned to this assessment"});}
  res.json({assessment});
  }catch(e){next(e);}});
 router.post("/assessments/:id/results",teachingRoles,async(req,res,next)=>{try{
@@ -94,6 +95,7 @@ router.post("/assessments/:id/results",teachingRoles,async(req,res,next)=>{try{
  if(!p.success)return res.status(400).json({error:"Enter valid learner results"});
  const assessment=await prisma.assessment.findFirst({where:{id:req.params.id,classStream:{grade:{schoolId:req.user.schoolId}}}});
  if(!assessment)return res.status(404).json({error:"Assessment not found"});
+ if([UserRole.TEACHER,UserRole.CLASS_TEACHER].includes(req.user.role)){const profile=await prisma.teacherProfile.findUnique({where:{userId:req.user.id}});const assigned=profile&&await prisma.teacherAssignment.findFirst({where:{teacherProfileId:profile.id,classStreamId:assessment.classStreamId,subjectId:assessment.subjectId,academicYearId:assessment.academicYearId}});if(!assigned)return res.status(403).json({error:"You are not assigned to this assessment"});}
  if(assessment.maxScore!==null&&p.data.results.some(r=>r.score!==undefined&&r.score>Number(assessment.maxScore)))return res.status(400).json({error:"A score cannot exceed the assessment maximum"});
  const ids=p.data.results.map(r=>r.studentId);
  if(new Set(ids).size!==ids.length)return res.status(400).json({error:"A learner appears more than once"});
