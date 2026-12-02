@@ -30,6 +30,19 @@ function utcDate(year, month, day) {
 export async function ensureSchoolSetup(prisma, schoolId, now = new Date()) {
   const yearNumber = Number(new Intl.DateTimeFormat("en-KE", { timeZone: "Africa/Nairobi", year: "numeric" }).format(now));
   const yearName = String(yearNumber);
+  const allAreas = [...new Set(Array.from({ length: 9 }, (_, i) => learningAreasForGrade(i + 1)).flat())];
+  const [existingGrades, existingSubjects, currentYear] = await Promise.all([
+    prisma.grade.findMany({ where: { schoolId }, select: { id: true, level: true, streams: { select: { name: true } } } }),
+    prisma.subject.findMany({ where: { schoolId }, select: { name: true } }),
+    prisma.academicYear.findFirst({ where: { schoolId, isCurrent: true }, include: { _count: { select: { terms: true } } } })
+  ]);
+  const levelsReady = Array.from({ length: 9 }, (_, i) => i + 1).every((level) =>
+    existingGrades.some((grade) => grade.level === level && grade.streams.some((stream) => stream.name === "A"))
+  );
+  const subjectsReady = allAreas.every((name) => existingSubjects.some((subject) => subject.name === name));
+  if (levelsReady && subjectsReady && currentYear?.name === yearName && currentYear._count.terms >= 3) {
+    return { grades: existingGrades, year: currentYear };
+  }
   return prisma.$transaction(async (tx) => {
     const grades = [];
     for (let level = 1; level <= 9; level += 1) {
@@ -48,7 +61,6 @@ export async function ensureSchoolSetup(prisma, schoolId, now = new Date()) {
       });
     }
 
-    const allAreas = [...new Set(Array.from({ length: 9 }, (_, i) => learningAreasForGrade(i + 1)).flat())];
     for (const name of allAreas) {
       await tx.subject.upsert({
         where: { schoolId_name: { schoolId, name } },
