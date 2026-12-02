@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { LayoutDashboard, Users, GraduationCap, Wallet, ClipboardCheck, CalendarDays, Library, BarChart3, Bell, Search, Menu, ChevronDown, ArrowUpRight, School, Settings, ShieldCheck, UserRound, FileText } from "lucide-react";
 
 const nav = [
-  ["Overview",LayoutDashboard],["Learners",Users],["Academics",GraduationCap],
-  ["Attendance",ClipboardCheck],["Assessments",FileText],["Finance",Wallet],
+  ["Overview",LayoutDashboard],["Learners",Users],["Learning",GraduationCap],
+  ["Attendance",ClipboardCheck],["Finance",Wallet],
   ["Teaching",UserRound],["Reports",BarChart3],["My Class",Users],["My Children",Users]
 ];
 
@@ -407,11 +407,19 @@ function AuditHistoryPage({token}) {
  </div>;
 }
 
+function LearningHubPage({token,user}) {
+ const [tab,setTab]=useState("Curriculum");
+ const showAssessments=["HEADTEACHER","DEPUTY_HEADTEACHER","TEACHER","CLASS_TEACHER"].includes(user?.role);
+ return <div className="module-page learning-hub"><div className="hub-tabs">{["Curriculum",...(showAssessments?["Assessments"]:[])].map(x=><button key={x} className={tab===x?"selected":""} onClick={()=>setTab(x)}>{x}</button>)}</div>
+ {tab==="Curriculum"&&<AcademicsPage token={token}/>}
+ {tab==="Assessments"&&showAssessments&&<AssessmentsPage token={token} user={user}/>}
+ </div>;
+}
 function TeachingHubPage({token,user}) {
  const [tab,setTab]=useState("Staff");
  const leaders=["HEADTEACHER","DEPUTY_HEADTEACHER"].includes(user?.role);
  const tabs=leaders?["Staff","Class & subject allocation","Timetable","Notices","Guardians","Audit"]:["My timetable","Notices"];
- return <div className="module-page teaching-hub"><div className="module-title-row"><div><p className="eyebrow">SCHOOL PEOPLE & ORGANISATION</p><h1>Teaching</h1><p className="muted">Manage staff and teaching arrangements in one place.</p></div></div><div className="hub-tabs">{tabs.map(x=><button key={x} className={tab===x?"selected":""} onClick={()=>setTab(x)}>{x}</button>)}</div>
+ return <div className="module-page teaching-hub"><div className="hub-tabs">{tabs.map(x=><button key={x} className={tab===x?"selected":""} onClick={()=>setTab(x)}>{x}</button>)}</div>
  {tab==="Staff"&&<StaffPage token={token} user={user}/>}
  {tab==="Class & subject allocation"&&<TeachingAssignmentsPage token={token}/>}
  {(tab==="Timetable"||tab==="My timetable")&&<TimetablePage token={token} user={user}/>}
@@ -420,6 +428,7 @@ function TeachingHubPage({token,user}) {
  {tab==="Audit"&&<AuditHistoryPage token={token}/>}
  </div>;
 }
+
 function DashboardPage({token,user,onNavigate}){
  const [data,setData]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState("");
  useEffect(()=>{let cancelled=false;setLoading(true);fetch(API_BASE+"/api/dashboard",{headers:{Authorization:`Bearer ${token}`}}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not load school overview");return d;}).then(d=>{if(!cancelled)setData(d);}).catch(e=>{if(!cancelled)setError(e.message);}).finally(()=>{if(!cancelled)setLoading(false);});return()=>{cancelled=true;};},[token]);
@@ -457,11 +466,11 @@ export default function App(){
   <aside className={`sidebar ${menuOpen?"sidebar-open":""}`}>
    <div className="brand"><div className="brand-mark"><School size={25}/></div><div><strong>NDERE</strong><span>COMPREHENSIVE SCHOOL</span></div></div>
    <div className="school-switch"><i/>Public School<ChevronDown size={15}/></div>
-   <nav>{nav.filter(([label])=>({HEADTEACHER:["Overview","Learners","Academics","Attendance","Assessments","Finance","Teaching","Reports"],DEPUTY_HEADTEACHER:["Overview","Learners","Academics","Attendance","Assessments","Finance","Teaching","Reports"],HOD:["Overview","Learners","Academics"],BURSAR:["Overview","Finance","Reports"],TEACHER:["My Class","Attendance","Assessments","Reports","Teaching"],CLASS_TEACHER:["My Class","Attendance","Assessments","Reports","Teaching"],PARENT:["My Children"],LIBRARIAN:["Teaching"],STOREKEEPER:["Teaching"]}[user.role]||[]).includes(label)).map(([label,Icon,section])=><div key={label}>{section&&<p className="nav-section">{section}</p>}<button className={`nav-link ${active===label?"active":""}`} onClick={()=>{setActive(label);setMenuOpen(false)}}><Icon size={18}/><span>{label}</span></button></div>)}</nav>
+   <nav>{nav.filter(([label])=>({HEADTEACHER:["Overview","Learners","Learning","Attendance","Finance","Teaching","Reports"],DEPUTY_HEADTEACHER:["Overview","Learners","Learning","Attendance","Finance","Teaching","Reports"],HOD:["Overview","Learners","Learning"],BURSAR:["Overview","Finance","Reports"],TEACHER:["My Class","Learning","Attendance","Reports","Teaching"],CLASS_TEACHER:["My Class","Learning","Attendance","Reports","Teaching"],PARENT:["My Children"],LIBRARIAN:["Teaching"],STOREKEEPER:["Teaching"]}[user.role]||[]).includes(label)).map(([label,Icon,section])=><div key={label}>{section&&<p className="nav-section">{section}</p>}<button className={`nav-link ${active===label?"active":""}`} onClick={()=>{setActive(label);setMenuOpen(false)}}><Icon size={18}/><span>{label}</span></button></div>)}</nav>
    <div className="sidebar-bottom"><div className="secure-note"><ShieldCheck size={17}/>Secure school workspace</div><button className="profile-mini profile-button" onClick={signOut} title="Sign out"><div className="avatar">{user.firstName?.[0]||"A"}</div><div><strong>{user.firstName} {user.lastName}</strong><span>{user.role?.replaceAll("_"," ")}</span></div><span className="signout-label">Sign out</span></button></div>
   </aside>
   <main className="main-area"><header className="topbar"><button className="icon-button mobile-menu" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Toggle navigation"><Menu/></button><div className="breadcrumb">School workspace <span>/</span><strong>{active}</strong></div><div className="top-actions"><div className="top-avatar" title={user.firstName+" "+user.lastName}>{user.firstName?.[0]||"A"}</div></div></header>
-   <div className="page-content">{active==="My Children" && user.role==="PARENT" ? <GuardianPortal token={session} user={user}/> : active==="Learners" ? <StudentsPage token={session} user={user}/> : active==="Academics" ? <AcademicsPage token={session}/> : active==="Teaching" ? <TeachingHubPage token={session} user={user}/> : active==="My Class" && user.role==="CLASS_TEACHER" ? <ClassTeacherDeskPage token={session} user={user} onNavigate={setActive}/> : active==="My Class" ? <TeacherDeskPage token={session} user={user} onNavigate={setActive}/> : active==="Attendance" ? <AttendancePage token={session} user={user}/> : active==="Assessments" ? <AssessmentsPage token={session} user={user}/> : active==="Finance" ? <FinancePage token={session} user={user}/> : active==="Reports" ? <ReportsPage token={session}/> : <DashboardPage token={session} user={user} onNavigate={setActive}/>}
+   <div className="page-content">{active==="My Children" && user.role==="PARENT" ? <GuardianPortal token={session} user={user}/> : active==="Learners" ? <StudentsPage token={session} user={user}/> : active==="Learning" ? <LearningHubPage token={session} user={user}/> : active==="Teaching" ? <TeachingHubPage token={session} user={user}/> : active==="My Class" && user.role==="CLASS_TEACHER" ? <ClassTeacherDeskPage token={session} user={user} onNavigate={setActive}/> : active==="My Class" ? <TeacherDeskPage token={session} user={user} onNavigate={setActive}/> : active==="Attendance" ? <AttendancePage token={session} user={user}/> : active==="Finance" ? <FinancePage token={session} user={user}/> : active==="Reports" ? <ReportsPage token={session}/> : <DashboardPage token={session} user={user} onNavigate={setActive}/>}
    </div>
   </main>
  </div>
