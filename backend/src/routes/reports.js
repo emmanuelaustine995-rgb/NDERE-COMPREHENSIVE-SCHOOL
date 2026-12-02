@@ -44,21 +44,24 @@ router.get("/class", reviewers, async (req, res, next) => {
         visibleSubjectIds = assigned.map(x => x.subjectId);
       }
     }
-    const [enrollments, allAssessments, classTeacher] = await Promise.all([
+    const [enrollments, allAssessments, classTeacher, attendanceGroups] = await Promise.all([
       prisma.enrollment.findMany({ where: { classStreamId: stream.id, academicYearId: year.id, status: "ACTIVE", student: { schoolId: req.user.schoolId, isActive: true } }, orderBy: { student: { lastName: "asc" } }, include: { student: { select: { id: true, admissionNumber: true, firstName: true, middleName: true, lastName: true } } } }),
       prisma.assessment.findMany({ where: { classStreamId: stream.id, academicYearId: year.id, termId: term.id, ...(visibleSubjectIds ? { subjectId: { in: visibleSubjectIds } } : {}) }, include: { subject: { select: { id: true, name: true } }, results: { select: { studentId: true, score: true, achievement: true, teacherComment: true } } }, orderBy: [{ subject: { name: "asc" } }, { assessmentDate: "asc" }] }),
-      prisma.classTeacherAssignment.findFirst({ where: { classStreamId: stream.id, academicYearId: year.id }, include: { teacherProfile: { include: { user: { select: { firstName: true, lastName: true } } } } } })
+      prisma.classTeacherAssignment.findFirst({ where: { classStreamId: stream.id, academicYearId: year.id }, include: { teacherProfile: { include: { user: { select: { firstName: true, lastName: true } } } } } }),
+      prisma.attendance.groupBy({ by: ["studentId", "status"], where: { classStreamId: stream.id, date: { gte: term.startDate, lte: term.endDate }, studentId: { in: (await prisma.enrollment.findMany({ where: { classStreamId: stream.id, academicYearId: year.id, status: "ACTIVE" }, select: { studentId: true } })).map(x => x.studentId) } }, _count: { _all: true } })
     ]);
     const reports = await prisma.learnerReport.findMany({ where: { classStreamId: stream.id, academicYearId: year.id, termId: term.id }, include: { student: { select: { id: true, admissionNumber: true, firstName: true, middleName: true, lastName: true } } } });
     const assessments = allAssessments;
     const reportMap = new Map((visibleSubjectIds ? [] : reports).map(x => [x.studentId, x]));
+    const attendanceMap = new Map();
+    for (const item of attendanceGroups) { const current = attendanceMap.get(item.studentId) || { present: 0, absent: 0 }; if (item.status === "PRESENT" || item.status === "LATE") current.present += item._count._all; if (item.status === "ABSENT") current.absent += item._count._all; attendanceMap.set(item.studentId, current); }
     const learners = enrollments.map(e => {
       const learnerAssessments = assessments.map(a => {
         const result = a.results.find(r => r.studentId === e.studentId);
         return { assessmentId: a.id, title: a.title, subject: a.subject.name, kind: a.kind, score: result?.score === null || result?.score === undefined ? null : Number(result.score), achievement: result?.achievement || null, teacherComment: result?.teacherComment || null };
       });
       const completed = learnerAssessments.filter(x => x.score !== null || x.achievement || x.teacherComment).length;
-      return { ...e.student, report: reportMap.get(e.studentId) || null, assessmentResults: learnerAssessments, completedAssessments: completed, totalAssessments: assessments.length, missingAssessments: Math.max(0, assessments.length - completed) };
+      return { ...e.student, report: reportMap.get(e.studentId) || null, attendance: attendanceMap.get(e.studentId) || { present: 0, absent: 0 }, assessmentResults: learnerAssessments, completedAssessments: completed, totalAssessments: assessments.length, missingAssessments: Math.max(0, assessments.length - completed) };
     });
     const school = await prisma.school.findUnique({ where: { id: req.user.schoolId }, select: { name: true, county: true } });
     res.json({ school, class: { id: stream.id, name: stream.name, grade: stream.grade.name, label: stream.grade.name + " · " + stream.name }, academicYear: year, term, classTeacher: classTeacher ? [classTeacher.teacherProfile.user.firstName, classTeacher.teacherProfile.user.lastName].join(" ") : null, assessments: assessments.map(a => ({ id: a.id, title: a.title, subject: a.subject.name, kind: a.kind })), learners });
