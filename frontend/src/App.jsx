@@ -15,7 +15,7 @@ const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:4000";
 
 function SignIn({ onSignedIn }) {
  const [email,setEmail]=useState(""); const [password,setPassword]=useState(""); const [confirmPassword,setConfirmPassword]=useState("");
- const [inviteToken]=useState(()=>new URLSearchParams(window.location.search).get("guardianInvite")||"");
+ const [inviteToken]=useState(()=>new URLSearchParams(window.location.hash.slice(1)).get("guardianInvite")||"");
  const [busy,setBusy]=useState(false); const [error,setError]=useState("");
  async function submit(e){
   e.preventDefault(); setBusy(true); setError("");
