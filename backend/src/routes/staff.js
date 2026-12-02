@@ -8,7 +8,7 @@ import { requireAuth, allowRoles } from "../middleware/auth.js";
 const router = Router();
 const prisma = new PrismaClient();
 const managers = allowRoles(UserRole.HEADTEACHER, UserRole.DEPUTY_HEADTEACHER);
-const staffRoles = [UserRole.DEPUTY_HEADTEACHER, UserRole.BURSAR, UserRole.TEACHER, UserRole.CLASS_TEACHER, UserRole.LIBRARIAN, UserRole.STOREKEEPER];
+const staffRoles = [UserRole.DEPUTY_HEADTEACHER, UserRole.HOD, UserRole.BURSAR, UserRole.TEACHER, UserRole.CLASS_TEACHER, UserRole.LIBRARIAN, UserRole.STOREKEEPER];
 
 const createSchema = z.object({
   firstName: z.string().trim().min(1).max(80),
@@ -17,7 +17,7 @@ const createSchema = z.object({
   phone: z.string().trim().max(25).optional(),
   staffNumber: z.string().trim().max(40).optional(),
   qualification: z.string().trim().max(160).optional(),
-  role: z.enum(["DEPUTY_HEADTEACHER", "BURSAR", "TEACHER", "CLASS_TEACHER", "LIBRARIAN", "STOREKEEPER"])
+  role: z.enum(["DEPUTY_HEADTEACHER", "HOD", "BURSAR", "TEACHER", "CLASS_TEACHER", "LIBRARIAN", "STOREKEEPER"])
 });
 
 router.use(requireAuth);
