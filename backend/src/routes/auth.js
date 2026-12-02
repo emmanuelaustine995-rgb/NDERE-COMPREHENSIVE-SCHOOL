@@ -77,7 +77,7 @@ router.post("/guardian-invitations", requireAuth, async (req,res,next)=>{
    await tx.auditLog.create({data:{schoolId:req.user.schoolId,userId:req.user.id,action:"GUARDIAN_PORTAL_INVITATION_CREATED",entityType:"GuardianInvite",entityId:created.id}});
    return created;
   });
-  res.status(201).json({message:"Guardian invitation created. Share this one-time link privately with the verified guardian.",invite:{id:invite.id,token:rawToken,inviteUrl:`${(process.env.FRONTEND_URL||"").replace(/\\/$/,"")}/?guardianInvite=${encodeURIComponent(rawToken)}`,expiresAt,guardian:{firstName:guardian.firstName,lastName:guardian.lastName,email:guardian.email}}});
+  res.status(201).json({message:"Guardian invitation created. Share this one-time link privately with the verified guardian.",invite:{id:invite.id,token:rawToken,inviteUrl:`${(process.env.FRONTEND_URL||"")}/?guardianInvite=${encodeURIComponent(rawToken)}`,expiresAt,guardian:{firstName:guardian.firstName,lastName:guardian.lastName,email:guardian.email}}});
  } catch(e){next(e);}
 });
 router.post("/guardian-invitations/accept", guardianInviteLimit, async(req,res,next)=>{
