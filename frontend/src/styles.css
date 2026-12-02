@@ -73,3 +73,9 @@ input,select,textarea{max-width:100%}
 .guardian-email-edit{width:100%;max-width:320px;padding:8px 10px;border:1px solid #d7e0eb;border-radius:8px;background:#fff;font-size:13px}.guardian-admin-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 
 .report-actions{display:flex;justify-content:flex-end;margin:12px 0}.report-print{max-width:100%}
+
+.finance-row-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.danger-action{border:1px solid #e8b8b8;background:#fff7f7;color:#a12c2c;border-radius:9px;padding:8px 11px;font-weight:650;cursor:pointer}
+.danger-action:disabled{opacity:.55;cursor:not-allowed}
+.receipt-void{margin:12px auto;padding:10px 14px;max-width:520px;border:2px solid #b42318;color:#b42318;text-align:center;font-weight:800;letter-spacing:.08em;font-size:13px}
+@media print{.receipt-void{border:2px solid #b42318!important;color:#b42318!important}}
