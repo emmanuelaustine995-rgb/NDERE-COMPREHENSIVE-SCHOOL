@@ -38,6 +38,8 @@ jobs:
         run: npm run db:generate -w backend
       - name: Build frontend
         run: npm run build
+      - name: Check patch whitespace
+        run: git diff --check
       - name: Check backend JavaScript syntax
         run: |
           node --check backend/src/services/schoolSetup.js
