@@ -8,7 +8,8 @@
     "start": "node src/server.js",
     "db:generate": "prisma generate --schema ../database/schema.prisma",
     "db:validate": "prisma validate --schema ../database/schema.prisma",
-    "db:push": "prisma db push --schema ../database/schema.prisma"
+    "db:push": "prisma db push --schema ../database/schema.prisma",
+    "prestart": "npm run db:generate"
   },
   "dependencies": {
     "@prisma/client": "^6.1.0",
