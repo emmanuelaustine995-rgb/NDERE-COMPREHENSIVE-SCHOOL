@@ -14,7 +14,7 @@ router.get("/children",async(req,res,next)=>{try{
     id:true,admissionNumber:true,firstName:true,middleName:true,lastName:true,
     enrollments:{where:{status:"ACTIVE",academicYear:{isCurrent:true}},take:1,include:{classStream:{include:{grade:{select:{name:true,level:true}}}},academicYear:{select:{name:true}}}},
     attendance:{orderBy:{date:"desc"},take:20,select:{date:true,session:true,status:true}},
-    assessmentResults:{orderBy:{assessment:{assessmentDate:"desc"}},take:30,select:{score:true,achievement:true,teacherComment:true,assessment:{select:{title:true,kind:true,assessmentDate:true,maxScore:true,subject:{select:{name:true}},term:{select:{name:true}}}}}},
+    assessmentResults:{where:{assessment:{publishedAt:{not:null}}},orderBy:{assessment:{assessmentDate:"desc"}},take:30,select:{score:true,achievement:true,teacherComment:true,assessment:{select:{title:true,kind:true,assessmentDate:true,maxScore:true,subject:{select:{name:true}},term:{select:{name:true}}}}}},
     feeCharges:{orderBy:{createdAt:"desc"},take:10,select:{description:true,category:true,amount:true,academicYear:true,createdAt:true}},
     payments:{orderBy:{createdAt:"desc"},take:10,select:{amount:true,method:true,status:true,providerReference:true,receiptNumber:true,receiptIssuedAt:true,createdAt:true,receivedAt:true}}
    }
