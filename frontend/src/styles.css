@@ -63,11 +63,13 @@ input,select,textarea{max-width:100%}
 @media print{
  @page{size:A4;margin:18mm}
  body *{visibility:hidden!important}
- .receipt-print,.receipt-print *{visibility:visible!important}
- .receipt-print{position:absolute!important;left:0!important;top:0!important;width:100%!important;max-width:none!important;margin:0!important;border:0!important;box-shadow:none!important}
- .receipt-actions{display:none!important}
+ .receipt-print,.receipt-print *, .report-print,.report-print *{visibility:visible!important}
+ .receipt-print,.report-print{position:absolute!important;left:0!important;top:0!important;width:100%!important;max-width:none!important;margin:0!important;border:0!important;box-shadow:none!important}
+ .receipt-actions,.report-actions{display:none!important}
 }
 
 .statement-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
 
 .guardian-email-edit{width:100%;max-width:320px;padding:8px 10px;border:1px solid #d7e0eb;border-radius:8px;background:#fff;font-size:13px}.guardian-admin-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+.report-actions{display:flex;justify-content:flex-end;margin:12px 0}.report-print{max-width:100%}
