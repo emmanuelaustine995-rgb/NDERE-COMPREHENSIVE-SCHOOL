@@ -455,15 +455,9 @@ function DashboardPage({token,user,onNavigate}){
   <div className="welcome-row"><div><p className="eyebrow">SCHOOL MANAGEMENT OVERVIEW</p><h1>Good day, {user.firstName}</h1><p className="muted">Your NDERE school operations at a glance.</p></div><div className="year-pill"><CalendarDays size={16}/>Academic year <strong>{data?.academicYear?.name||"Not configured"}</strong></div></div>
   {error&&<div className="module-error" role="alert">{error}</div>}
   {loading?<section className="panel"><p className="empty-state">Loading verified school statistics…</p></section>:data&&<>
-   {data.setup.completed<data.setup.total&&<div className="setup-banner"><div className="banner-icon"><CircleAlert size={21}/></div><div><strong>School setup is still in progress</strong><p>{data.setup.completed} of {data.setup.total} foundation steps are complete. Finish the remaining items before full school operations.</p></div><span className="banner-tag">SETUP</span></div>}
    <div className="section-heading"><div><h2>School at a glance</h2><p>Live totals from the school records.</p></div><button className="text-action" onClick={()=>onNavigate("Reports")}>View reports <ArrowUpRight size={15}/></button></div>
    <div className="stats-grid">{metrics.map(([label,value,note,Icon,tone])=><article className="stat-card" key={label}><div className={`stat-icon ${tone}`}><Icon size={20}/></div><p>{label}</p><strong className="stat-value">{value}</strong><span>{note}</span></article>)}</div>
-   <div className="content-grid"><section className="panel"><div className="panel-heading"><div><h2>School setup checklist</h2><p>Progress updates automatically as records are configured.</p></div><span className="progress-label">{data.setup.completed} of {data.setup.total}</span></div>
-    {data.setup.checks.map(item=>{const Icon=icons[item.key]||ShieldCheck;return <div className="check-row" key={item.key}><div className="check-icon"><Icon size={17}/></div><div><strong>{item.label}</strong><span>{item.done?"Completed":item.target}</span></div><span className={item.done?"status-pill":"pending"}>{item.done?"Done":"Pending"}</span></div>;})}
-   </section><section className="panel"><div className="panel-heading"><div><h2>Quick actions</h2><p>Go straight to a school task.</p></div></div>
-    {[["Register learner","Students",Users],["Academic setup","Academics",GraduationCap],["Manage staff","Teachers & Staff",UserRound],["Finance register","Finance",Wallet],["Weekly timetable","Timetable",CalendarDays]].map(([label,target,Icon])=><button className="quick-action" key={target} onClick={()=>onNavigate(target)}><Icon size={17}/><span>{label}</span><ArrowUpRight size={15}/></button>)}
-    <div className="privacy-card"><ShieldCheck size={19}/><div><strong>Protect learner information</strong><p>Use fictional data in staging. Grant access only to authorised school roles and approved guardians.</p></div></div>
-   </section></div>
+   <p className="dashboard-note">Academic structure, Grade 1–9 classes and the current school year are managed automatically.</p>
    <footer>© {new Date().getFullYear()} NDERE Comprehensive School <span>•</span> Live school workspace</footer>
   </>}
  </div>;
