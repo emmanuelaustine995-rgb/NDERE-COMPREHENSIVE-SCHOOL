@@ -14,7 +14,6 @@ const loginSchema = z.object({
   email: z.string().trim().email().max(254).transform(v => v.toLowerCase()),
   password: z.string().min(1).max(128)
 });
-
 const bootstrapSchema = z.object({
   schoolName: z.string().trim().min(3).max(160),
   county: z.string().trim().max(100).optional(),
@@ -26,45 +25,33 @@ const bootstrapSchema = z.object({
 });
 
 function issueToken(user) {
-  return jwt.sign(
-    { schoolId: user.schoolId, role: user.role },
-    process.env.SESSION_SECRET,
-    { subject: user.id, expiresIn: "8h", issuer: "ndere-school-api", audience: "ndere-school-web" }
-  );
+  return jwt.sign({ schoolId: user.schoolId, role: user.role }, process.env.SESSION_SECRET, {
+    subject: user.id, expiresIn: "8h", issuer: "ndere-school-api", audience: "ndere-school-web"
+  });
 }
 
 router.post("/bootstrap", async (req, res, next) => {
   try {
     const secret = process.env.BOOTSTRAP_SECRET;
-    if (!secret || req.get("x-bootstrap-secret") !== secret) {
-      return res.status(404).json({ error: "Setup endpoint unavailable" });
-    }
+    if (!secret || req.get("x-bootstrap-secret") !== secret) return res.status(404).json({ error: "Setup endpoint unavailable" });
     const parsed = bootstrapSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: "Please check the setup details", details: parsed.error.flatten() });
-    const existing = await prisma.user.count();
-    if (existing > 0) return res.status(409).json({ error: "Initial setup has already been completed" });
     const data = parsed.data;
-    const passwordHash = await bcrypt.hash(data.password, 12);
     const result = await prisma.$transaction(async tx => {
+      if (await tx.user.count() > 0) return null;
       const school = await tx.school.create({ data: { name: data.schoolName, county: data.county || null } });
       const user = await tx.user.create({
-        data: {
-          schoolId: school.id, email: data.email, phone: data.phone || null,
-          passwordHash, firstName: data.firstName, lastName: data.lastName,
-          role: UserRole.HEADTEACHER
-        },
+        data: { schoolId: school.id, email: data.email, phone: data.phone || null, passwordHash: await bcrypt.hash(data.password, 12), firstName: data.firstName, lastName: data.lastName, role: UserRole.HEADTEACHER },
         select: { id: true, schoolId: true, email: true, firstName: true, lastName: true, role: true }
       });
       await tx.auditLog.create({ data: { schoolId: school.id, userId: user.id, action: "INITIAL_SCHOOL_SETUP", entityType: "School", entityId: school.id } });
       return { school, user };
-    });
-    return res.status(201).json({
-      message: "School administrator created. You can now sign in.",
-      school: { id: result.school.id, name: result.school.name },
-      administrator: result.user
-    });
+    }, { isolationLevel: "Serializable" });
+    if (!result) return res.status(409).json({ error: "Initial setup has already been completed" });
+    return res.status(201).json({ message: "School administrator created. You can now sign in.", school: { id: result.school.id, name: result.school.name }, administrator: result.user });
   } catch (error) {
     if (error.code === "P2002") return res.status(409).json({ error: "That email or phone number is already registered" });
+    if (error.code === "P2034") return res.status(409).json({ error: "Setup is already being completed. Please retry once." });
     next(error);
   }
 });
@@ -74,9 +61,7 @@ router.post("/login", loginLimit, async (req, res, next) => {
     const parsed = loginSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: "Enter a valid email and password" });
     const user = await prisma.user.findUnique({ where: { email: parsed.data.email } });
-    if (!user || !user.isActive || !(await bcrypt.compare(parsed.data.password, user.passwordHash))) {
-      return res.status(401).json({ error: "Invalid email or password" });
-    }
+    if (!user || !user.isActive || !(await bcrypt.compare(parsed.data.password, user.passwordHash))) return res.status(401).json({ error: "Invalid email or password" });
     const safeUser = { id: user.id, schoolId: user.schoolId, email: user.email, firstName: user.firstName, lastName: user.lastName, role: user.role };
     return res.json({ token: issueToken(user), expiresIn: 28800, user: safeUser });
   } catch (error) { next(error); }
