@@ -5,7 +5,7 @@ import { requireAuth, allowRoles } from "../middleware/auth.js";
 import { ensureSchoolSetup } from "../services/schoolSetup.js";
 const router=Router(), prisma=new PrismaClient();
 const canManage=allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.HOD,UserRole.CLASS_TEACHER);
-const canViewDirectory=allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.BURSAR,UserRole.CLASS_TEACHER,UserRole.TEACHER);
+const canViewDirectory=allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.HOD,UserRole.BURSAR,UserRole.CLASS_TEACHER,UserRole.TEACHER);
 const schema=z.object({
  firstName:z.string().trim().min(1).max(80),
  lastName:z.string().trim().min(1).max(80),
