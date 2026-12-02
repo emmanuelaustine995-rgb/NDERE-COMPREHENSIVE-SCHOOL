@@ -411,7 +411,7 @@ function TeachingHubPage({token,user}) {
  const [tab,setTab]=useState("Staff");
  const leaders=["HEADTEACHER","DEPUTY_HEADTEACHER"].includes(user?.role);
  const tabs=leaders?["Staff","Class & subject allocation","Timetable","Notices","Guardians","Audit"]:["My timetable","Notices"];
- return <div className="module-page"><div className="module-title-row"><div><p className="eyebrow">SCHOOL PEOPLE & ORGANISATION</p><h1>Teaching</h1><p className="muted">Manage staff and teaching arrangements in one place.</p></div></div><div className="hub-tabs">{tabs.map(x=><button key={x} className={tab===x?"selected":""} onClick={()=>setTab(x)}>{x}</button>)}</div>
+ return <div className="module-page teaching-hub"><div className="module-title-row"><div><p className="eyebrow">SCHOOL PEOPLE & ORGANISATION</p><h1>Teaching</h1><p className="muted">Manage staff and teaching arrangements in one place.</p></div></div><div className="hub-tabs">{tabs.map(x=><button key={x} className={tab===x?"selected":""} onClick={()=>setTab(x)}>{x}</button>)}</div>
  {tab==="Staff"&&<StaffPage token={token} user={user}/>}
  {tab==="Class & subject allocation"&&<TeachingAssignmentsPage token={token}/>}
  {(tab==="Timetable"||tab==="My timetable")&&<TimetablePage token={token} user={user}/>}
