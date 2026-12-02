@@ -88,7 +88,10 @@ router.get("/assessments/:id/results",teachingRoles,async(req,res,next)=>{try{
  const assessment=await prisma.assessment.findFirst({where:{id:req.params.id,classStream:{grade:{schoolId:req.user.schoolId}}},include:{results:{include:{student:{select:{id:true,admissionNumber:true,firstName:true,lastName:true}}}},classStream:{select:{id:true,name:true}}}});
  if(!assessment)return res.status(404).json({error:"Assessment not found"});
  if([UserRole.TEACHER,UserRole.CLASS_TEACHER].includes(req.user.role)){const profile=await prisma.teacherProfile.findUnique({where:{userId:req.user.id}});const assigned=profile&&await prisma.teacherAssignment.findFirst({where:{teacherProfileId:profile.id,classStreamId:assessment.classStreamId,subjectId:assessment.subjectId,academicYearId:assessment.academicYearId}});if(!assigned)return res.status(403).json({error:"You are not assigned to this assessment"});}
- res.json({assessment});
+ const enrollments=await prisma.enrollment.findMany({where:{classStreamId:assessment.classStreamId,academicYearId:assessment.academicYearId,status:"ACTIVE",student:{schoolId:req.user.schoolId,isActive:true}},orderBy:{student:{lastName:"asc"}},select:{student:{select:{id:true,admissionNumber:true,firstName:true,lastName:true}}}});
+ const resultByStudent=new Map(assessment.results.map(r=>[r.studentId,r]));
+ const learners=enrollments.map(x=>({...x.student,result:resultByStudent.get(x.student.id)||null}));
+ res.json({assessment:{id:assessment.id,title:assessment.title,kind:assessment.kind,maxScore:assessment.maxScore===null?null:Number(assessment.maxScore),publishedAt:assessment.publishedAt,classStream:assessment.classStream},learners});
  }catch(e){next(e);}});
 router.post("/assessments/:id/results",teachingRoles,async(req,res,next)=>{try{
  const p=z.object({results:z.array(z.object({studentId:z.string().min(1),score:z.number().min(0).optional(),achievement:z.string().trim().max(80).optional(),teacherComment:z.string().trim().max(500).optional()})).min(1).max(100)}).safeParse(req.body);
