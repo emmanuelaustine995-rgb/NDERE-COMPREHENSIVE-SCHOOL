@@ -95,6 +95,7 @@ router.post("/assessments/:id/results",teachingRoles,async(req,res,next)=>{try{
  if(!p.success)return res.status(400).json({error:"Enter valid learner results"});
  const assessment=await prisma.assessment.findFirst({where:{id:req.params.id,classStream:{grade:{schoolId:req.user.schoolId}}}});
  if(!assessment)return res.status(404).json({error:"Assessment not found"});
+ if(assessment.publishedAt)return res.status(409).json({error:"This assessment has been published and is locked. Ask the headteacher to review it."});
  if([UserRole.TEACHER,UserRole.CLASS_TEACHER].includes(req.user.role)){const profile=await prisma.teacherProfile.findUnique({where:{userId:req.user.id}});const assigned=profile&&await prisma.teacherAssignment.findFirst({where:{teacherProfileId:profile.id,classStreamId:assessment.classStreamId,subjectId:assessment.subjectId,academicYearId:assessment.academicYearId}});if(!assigned)return res.status(403).json({error:"You are not assigned to this assessment"});}
  if(assessment.maxScore!==null&&p.data.results.some(r=>r.score!==undefined&&r.score>Number(assessment.maxScore)))return res.status(400).json({error:"A score cannot exceed the assessment maximum"});
  const ids=p.data.results.map(r=>r.studentId);
@@ -110,5 +111,16 @@ router.post("/assessments/:id/results",teachingRoles,async(req,res,next)=>{try{
   await tx.auditLog.create({data:{schoolId:req.user.schoolId,userId:req.user.id,action:"CBC_ASSESSMENT_RESULTS_SAVED",entityType:"Assessment",entityId:assessment.id,details:{count:p.data.results.length}}});
  });
  res.json({message:"Assessment results saved",count:p.data.results.length});
+ }catch(e){next(e);}});
+
+router.post("/assessments/:id/publish",allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER),async(req,res,next)=>{try{
+ const assessment=await prisma.assessment.findFirst({where:{id:req.params.id,classStream:{grade:{schoolId:req.user.schoolId}}},include:{_count:{select:{results:true}}}});
+ if(!assessment)return res.status(404).json({error:"Assessment not found"});
+ if(assessment.publishedAt)return res.status(409).json({error:"This assessment is already published"});
+ if(assessment._count.results===0)return res.status(400).json({error:"Add and review learner results before publishing"});
+ const publishedAt=new Date();
+ const updated=await prisma.assessment.update({where:{id:assessment.id},data:{publishedAt}});
+ await prisma.auditLog.create({data:{schoolId:req.user.schoolId,userId:req.user.id,action:"CBC_ASSESSMENT_PUBLISHED",entityType:"Assessment",entityId:assessment.id,details:{publishedAt:publishedAt.toISOString(),resultCount:assessment._count.results}}});
+ res.json({message:"Assessment published. Its approved results are now visible to linked guardians.",assessment:{id:updated.id,publishedAt:updated.publishedAt}});
  }catch(e){next(e);}});
 export default router;
