@@ -67,6 +67,18 @@ router.post("/login", loginLimit, async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+router.post("/change-password", requireAuth, async (req, res, next) => {
+  try {
+    const parsed = z.object({ currentPassword: z.string().min(1).max(128), newPassword: z.string().min(12).max(128) }).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "New password must be at least 12 characters" });
+    const user = await prisma.user.findFirst({ where: { id: req.user.id, schoolId: req.user.schoolId, isActive: true } });
+    if (!user || !(await bcrypt.compare(parsed.data.currentPassword, user.passwordHash))) return res.status(401).json({ error: "Current password is incorrect" });
+    await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await bcrypt.hash(parsed.data.newPassword, 12) } });
+    await prisma.auditLog.create({ data: { schoolId: user.schoolId, userId: user.id, action: "PASSWORD_CHANGED", entityType: "User", entityId: user.id } });
+    return res.json({ message: "Password updated successfully" });
+  } catch (error) { next(error); }
+});
+
 router.get("/me", requireAuth, async (req, res, next) => {
   try {
     const user = await prisma.user.findFirst({
