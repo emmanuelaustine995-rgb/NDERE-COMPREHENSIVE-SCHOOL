@@ -51,7 +51,7 @@ router.get("/report/:studentId",teaching,async(req,res,next)=>{try{
    prisma.teacherAssignment.findMany({where:{teacherProfileId:profile.id,classStreamId:enrollment.classStreamId,academicYearId:enrollment.academicYearId},select:{subjectId:true}}),
    prisma.classTeacherAssignment.findFirst({where:{teacherProfileId:profile.id,classStreamId:enrollment.classStreamId,academicYearId:enrollment.academicYearId},select:{id:true}})
   ]):[[],null];
-  if(req.user.role===UserRole.CLASS_TEACHER&&classTeacher){assignedSubjectIds=null;}
+  if(classTeacher){assignedSubjectIds=null;}
   else {
    assignedSubjectIds=[...new Set(assignments.map(x=>x.subjectId))];
    if(!assignedSubjectIds.length)return res.status(403).json({error:"You are not assigned to this learner's current class"});
