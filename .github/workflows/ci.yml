@@ -40,6 +40,7 @@ jobs:
         run: npm run build
       - name: Check backend JavaScript syntax
         run: |
+          node --check backend/src/services/schoolSetup.js
           node --check backend/src/server.js
           node --check backend/src/routes/auth.js
           node --check backend/src/routes/students.js
