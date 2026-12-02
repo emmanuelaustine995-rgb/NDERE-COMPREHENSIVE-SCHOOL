@@ -22,7 +22,7 @@ function SignIn({ onSignedIn }) {
    const response=await fetch(`${API_BASE}/api/auth/login`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password})});
    const data=await response.json();
    if(!response.ok) throw new Error(data.error||"Unable to sign in");
-   sessionStorage.setItem("ndere_session",data.token); onSignedIn(data.user);
+   sessionStorage.setItem("ndere_session",data.token); onSignedIn(data);
   } catch(err){setError(err.message==="Failed to fetch"?"Could not reach the school server. Please try again shortly.":err.message);}
   finally{setBusy(false);}
  }
@@ -50,7 +50,7 @@ export default function App(){
    .finally(()=>setChecking(false));
  },[session]);
  if(checking) return <div className="auth-screen"><div className="auth-loading">Opening secure school workspace…</div></div>;
- if(!session||!user) return <SignIn onSignedIn={nextUser=>setUser(nextUser)}/>;
+ if(!session||!user) return <SignIn onSignedIn={data=>{setSession(data.token);setUser(data.user);}}/>;
  const signOut=()=>{sessionStorage.removeItem("ndere_session");setSession("");setUser(null);};
  return <div className="app-shell">
   <aside className={`sidebar ${menuOpen?"sidebar-open":""}`}>
