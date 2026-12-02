@@ -63,7 +63,8 @@ router.post("/payments/:id/verify",managers,async(req,res,next)=>{try{
  const payment=await prisma.$transaction(async tx=>{
   const existing=await tx.payment.findFirst({where:{id:req.params.id,student:{schoolId:req.user.schoolId}},select:{id:true,status:true}});
   if(!existing)throw Object.assign(new Error("Payment not found"),{status:404});
-  const claimed=await tx.payment.updateMany({where:{id:existing.id,status:PaymentStatus.PENDING},data:{status:PaymentStatus.CONFIRMED,verifiedAt:new Date(),receivedAt:new Date(),receivedByUserId:req.user.id}});
+  const now=new Date();const receiptNumber="NDR-"+now.getFullYear()+"-"+randomBytes(5).toString("hex").toUpperCase();
+  const claimed=await tx.payment.updateMany({where:{id:existing.id,status:PaymentStatus.PENDING},data:{status:PaymentStatus.CONFIRMED,verifiedAt:now,receivedAt:now,receivedByUserId:req.user.id,receiptNumber,receiptIssuedAt:now}});
   if(claimed.count!==1)throw Object.assign(new Error("This payment has already been processed. Refresh the finance register."),{status:409});
   const updated=await tx.payment.findUnique({where:{id:existing.id}});
   await tx.auditLog.create({data:{schoolId:req.user.schoolId,userId:req.user.id,action:"PAYMENT_CONFIRMED",entityType:"Payment",entityId:updated.id,details:{amount:Number(updated.amount),reference:updated.providerReference}}});
