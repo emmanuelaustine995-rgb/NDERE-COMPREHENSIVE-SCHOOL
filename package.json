@@ -9,5 +9,5 @@
     "start": "npm run start -w backend"
   },
   "devDependencies": { "concurrently": "^9.1.2" },
-  "engines": { "node": ">=20" }
+  "engines": { "node": "20.x" }
 }
