@@ -335,6 +335,8 @@ model Payment {
   method             PaymentMethod
   status             PaymentStatus @default(PENDING)
   providerReference  String?       @unique
+  receiptNumber      String?       @unique
+  receiptIssuedAt    DateTime?
   payerPhone         String?
   receivedAt         DateTime?
   verifiedAt         DateTime?
