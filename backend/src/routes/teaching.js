@@ -2,6 +2,7 @@ import { Router } from "express";
 import { PrismaClient, UserRole } from "@prisma/client";
 import { z } from "zod";
 import { requireAuth, allowRoles } from "../middleware/auth.js";
+import { learningAreasForGrade } from "../services/schoolSetup.js";
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -49,11 +50,12 @@ router.post("/assignments", leaders, async (req, res, next) => {
     const d = parsed.data;
     const [teacher, stream, subject, year] = await Promise.all([
       prisma.teacherProfile.findFirst({ where: { id: d.teacherProfileId, user: { schoolId: req.user.schoolId, isActive: true, role: { in: [UserRole.TEACHER, UserRole.CLASS_TEACHER] } } } }),
-      prisma.classStream.findFirst({ where: { id: d.classStreamId, grade: { schoolId: req.user.schoolId } } }),
+      prisma.classStream.findFirst({ where: { id: d.classStreamId, grade: { schoolId: req.user.schoolId } }, include: { grade: { select: { level: true } } } }),
       prisma.subject.findFirst({ where: { id: d.subjectId, schoolId: req.user.schoolId } }),
       prisma.academicYear.findFirst({ where: { id: d.academicYearId, schoolId: req.user.schoolId } })
     ]);
     if (!teacher || !stream || !subject || !year) return res.status(404).json({ error: "One or more selected records do not belong to this school or are inactive." });
+    if (!learningAreasForGrade(stream.grade.level).includes(subject.name)) return res.status(400).json({ error: "That learning area is not part of the selected grade curriculum." });
     const assignment = await prisma.teacherAssignment.create({ data: d, include: assignmentInclude });
     await prisma.auditLog.create({ data: { schoolId: req.user.schoolId, userId: req.user.id, action: "TEACHER_SUBJECT_ASSIGNED", entityType: "TeacherAssignment", entityId: assignment.id, details: { teacherProfileId: d.teacherProfileId, classStreamId: d.classStreamId, subjectId: d.subjectId, academicYearId: d.academicYearId } } });
     res.status(201).json({ message: "Subject teaching assignment saved.", assignment });
