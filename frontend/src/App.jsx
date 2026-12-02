@@ -26,7 +26,7 @@ function SignIn({ onSignedIn }) {
    const response=await fetch(`${API_BASE}${endpoint}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
    const data=await response.json();
    if(!response.ok) throw new Error(data.error||"Unable to sign in");
-   sessionStorage.setItem("ndere_session",data.token); onSignedIn(data);
+   sessionStorage.setItem("ndere_session",data.token); if(inviteToken)window.history.replaceState({},document.title,window.location.pathname); onSignedIn(data);
   } catch(err){setError(err.message==="Failed to fetch"?"Could not reach the school server. Please try again shortly.":err.message);}
   finally{setBusy(false);}
  }
