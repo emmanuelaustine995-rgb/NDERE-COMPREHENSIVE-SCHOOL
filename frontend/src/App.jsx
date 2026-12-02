@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { LayoutDashboard, Users, GraduationCap, Wallet, ClipboardCheck, CalendarDays, Library, BarChart3, Bell, Search, Menu, ChevronDown, ArrowUpRight, CircleAlert, School, Settings, ShieldCheck, UserRound, FileText } from "lucide-react";
 
 const nav = [
-  ["Overview",LayoutDashboard,"MAIN"],["Students",Users],["Academics",GraduationCap],["Attendance",ClipboardCheck],["Finance",Wallet],
+  ["Overview",LayoutDashboard,"MAIN"],["Students",Users],["Academics",GraduationCap],["Attendance",ClipboardCheck],["Assessments",FileText],["Finance",Wallet],
   ["Teachers & Staff",UserRound,"SCHOOL"],["Timetable",CalendarDays],["Learning Resources",Library],["Reports",BarChart3],["Administration",Settings]
 ];
 const stats = [
@@ -126,6 +126,42 @@ function AttendancePage({token}) {
  </section></div>;
 }
 
+
+function AssessmentsPage({token,user}) {
+ const [subjects,setSubjects]=useState([]),[grades,setGrades]=useState([]),[years,setYears]=useState([]),[assessments,setAssessments]=useState([]);
+ const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
+ const [subjectName,setSubjectName]=useState(""),[subjectCode,setSubjectCode]=useState("");
+ const [form,setForm]=useState({title:"",kind:"FORMATIVE",maxScore:"100",assessmentDate:new Date().toISOString().slice(0,10),classStreamId:"",subjectId:"",academicYearId:"",termId:""});
+ const headers={Authorization:`Bearer ${token}`},manager=["HEADTEACHER","DEPUTY_HEADTEACHER"].includes(user?.role);
+ const streams=grades.flatMap(g=>(g.streams||[]).map(s=>({id:s.id,label:`${g.name} · ${s.name}`})));
+ async function load(){setLoading(true);setError("");try{
+  const paths=["/api/academics/subjects","/api/academics/grades","/api/academics/years","/api/academics/assessments"];
+  const rs=await Promise.all(paths.map(p=>fetch(API_BASE+p,{headers}))),ds=await Promise.all(rs.map(r=>r.json()));
+  const bad=rs.findIndex(r=>!r.ok);if(bad>=0)throw new Error(ds[bad].error||"Could not load assessment workspace");
+  setSubjects(ds[0].subjects||[]);setGrades(ds[1].grades||[]);setYears(ds[2].years||[]);setAssessments(ds[3].assessments||[]);
+  if(ds[2].years?.length)setForm(v=>({...v,academicYearId:v.academicYearId||ds[2].years.find(y=>y.isCurrent)?.id||ds[2].years[0].id}));
+ }catch(e){setError(e.message);}finally{setLoading(false);}}
+ useEffect(()=>{load();},[]);
+ async function addSubject(e){e.preventDefault();setBusy(true);setError("");setNotice("");try{const r=await fetch(API_BASE+"/api/academics/subjects",{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify({name:subjectName,code:subjectCode||undefined})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not add subject");setSubjectName("");setSubjectCode("");setNotice("Subject added.");await load();}catch(e){setError(e.message);}finally{setBusy(false);}}
+ async function createAssessment(e){e.preventDefault();setBusy(true);setError("");setNotice("");try{const payload={...form,maxScore:form.maxScore?Number(form.maxScore):undefined,termId:form.termId||undefined};const r=await fetch(API_BASE+"/api/academics/assessments",{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not create assessment");setNotice("Assessment created successfully.");setForm(v=>({...v,title:""}));await load();}catch(e){setError(e.message);}finally{setBusy(false);}}
+ return <div className="module-page">
+  <div className="module-title-row"><div><p className="eyebrow">COMPETENCY-BASED CURRICULUM</p><h1>Assessments & learning progress</h1><p className="muted">Set up learning areas and create class assessments with controlled teacher access.</p></div></div>
+  {notice&&<div className="module-success">{notice}</div>}{error&&<div className="module-error">{error}</div>}
+  {manager&&<form className="module-form" onSubmit={addSubject}><div className="panel-heading"><div><h2>Learning areas / subjects</h2><p>Maintain the subjects taught at this school.</p></div></div><div className="stream-form-row"><label>Subject name<input required maxLength="100" value={subjectName} onChange={e=>setSubjectName(e.target.value)} placeholder="e.g. Mathematics"/></label><label>Subject code<input maxLength="20" value={subjectCode} onChange={e=>setSubjectCode(e.target.value)} placeholder="Optional"/></label><button className="primary-action" disabled={busy}>Add subject</button></div></form>}
+  <section className="panel"><div className="panel-heading"><div><h2>School learning areas</h2><p>{subjects.length} subjects configured.</p></div></div>{subjects.length?<div className="grade-grid">{subjects.map(s=><div className="grade-card" key={s.id}><span>{s.code||"SUBJECT"}</span><strong style={{fontSize:17}}>{s.name}</strong><small>Active learning area</small></div>)}</div>:<p className="empty-state">No subjects configured yet. A school leader can add the official learning areas.</p>}</section>
+  <form className="module-form" onSubmit={createAssessment}><div className="panel-heading"><div><h2>Create assessment</h2><p>Choose the actual class, subject and academic year.</p></div></div><div className="form-grid">
+   <label>Assessment title *<input required maxLength="120" value={form.title} onChange={e=>setForm({...form,title:e.target.value})} placeholder="e.g. Term 1 Mathematics task"/></label>
+   <label>Assessment type<select value={form.kind} onChange={e=>setForm({...form,kind:e.target.value})}><option value="FORMATIVE">Formative</option><option value="SUMMATIVE">Summative</option><option value="PROJECT">Project</option><option value="OBSERVATION">Observation</option></select></label>
+   <label>Class stream *<select required value={form.classStreamId} onChange={e=>setForm({...form,classStreamId:e.target.value})}><option value="">Select class</option>{streams.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
+   <label>Subject *<select required value={form.subjectId} onChange={e=>setForm({...form,subjectId:e.target.value})}><option value="">Select subject</option>{subjects.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+   <label>Academic year *<select required value={form.academicYearId} onChange={e=>setForm({...form,academicYearId:e.target.value})}><option value="">Select year</option>{years.map(y=><option key={y.id} value={y.id}>{y.name}</option>)}</select></label>
+   <label>Maximum score<input type="number" min="0.01" step="0.01" value={form.maxScore} onChange={e=>setForm({...form,maxScore:e.target.value})}/></label>
+   <label>Assessment date *<input required type="date" value={form.assessmentDate} onChange={e=>setForm({...form,assessmentDate:e.target.value})}/></label>
+  </div><div className="form-actions"><button className="primary-action" disabled={busy||!subjects.length||!streams.length||!years.length}>{busy?"Saving…":"Create assessment"}</button></div></form>
+  <section className="panel learners-panel"><div className="learners-toolbar"><div><h2>Assessment register</h2><p>{assessments.length} assessments created.</p></div></div>{loading?<p className="empty-state">Loading assessments…</p>:assessments.length===0?<p className="empty-state">No assessments have been created yet.</p>:<div className="table-scroll"><table className="learner-table"><thead><tr><th>Assessment</th><th>Class</th><th>Subject</th><th>Type</th><th>Date</th><th>Results</th></tr></thead><tbody>{assessments.map(a=><tr key={a.id}><td><strong>{a.title}</strong></td><td>{a.classStream.grade.name} · {a.classStream.name}</td><td>{a.subject.name}</td><td>{a.kind}</td><td>{new Date(a.assessmentDate).toLocaleDateString()}</td><td>{a._count.results} entered</td></tr>)}</tbody></table></div>}</section>
+ </div>;
+}
+
 function StaffPage({token,user}) {
  const [staff,setStaff]=useState([]),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[temporaryPassword,setTemporaryPassword]=useState("");
@@ -181,7 +217,7 @@ export default function App(){
    <div className="sidebar-bottom"><div className="secure-note"><ShieldCheck size={17}/>Secure school workspace</div><button className="profile-mini profile-button" onClick={signOut} title="Sign out"><div className="avatar">{user.firstName?.[0]||"A"}</div><div><strong>{user.firstName} {user.lastName}</strong><span>{user.role?.replaceAll("_"," ")}</span></div><span className="signout-label">Sign out</span></button></div>
   </aside>
   <main className="main-area"><header className="topbar"><button className="icon-button mobile-menu" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Toggle navigation"><Menu/></button><div className="breadcrumb">School workspace <span>/</span><strong>{active}</strong></div><div className="top-actions"><div className="search-box"><Search size={16}/><input placeholder="Search school records..." aria-label="Search school records"/></div><button className="icon-button notification" aria-label="Notifications"><Bell size={19}/><i/></button><div className="top-avatar">{user.firstName?.[0]||"A"}</div></div></header>
-   <div className="page-content">{active==="Students" ? <StudentsPage token={session}/> : active==="Academics" ? <AcademicsPage token={session}/> : active==="Attendance" ? <AttendancePage token={session}/> : active==="Teachers & Staff" ? <StaffPage token={session} user={user}/> : <><div className="welcome-row"><div><p className="eyebrow">SCHOOL MANAGEMENT OVERVIEW</p><h1>Good day, {user.firstName}</h1><p className="muted">Welcome to your NDERE school management workspace.</p></div><div className="year-pill"><CalendarDays size={16}/>Academic year <strong>Not configured</strong></div></div>
+   <div className="page-content">{active==="Students" ? <StudentsPage token={session}/> : active==="Academics" ? <AcademicsPage token={session}/> : active==="Attendance" ? <AttendancePage token={session}/> : active==="Assessments" ? <AssessmentsPage token={session} user={user}/> : active==="Teachers & Staff" ? <StaffPage token={session} user={user}/> : <><div className="welcome-row"><div><p className="eyebrow">SCHOOL MANAGEMENT OVERVIEW</p><h1>Good day, {user.firstName}</h1><p className="muted">Welcome to your NDERE school management workspace.</p></div><div className="year-pill"><CalendarDays size={16}/>Academic year <strong>Not configured</strong></div></div>
     <div className="setup-banner"><div className="banner-icon"><CircleAlert size={21}/></div><div><strong>Foundation setup in progress</strong><p>This is a demonstration dashboard. Configure the official school profile, academic year, classes and authorised users before entering school records.</p></div><span className="banner-tag">SETUP</span></div>
     <div className="section-heading"><div><h2>School at a glance</h2><p>Verified school statistics will appear here once records are connected.</p></div><button className="text-action" onClick={()=>setActive("Reports")}>View reports <ArrowUpRight size={15}/></button></div>
     <div className="stats-grid">{stats.map(([label,value,note,Icon,tone])=><article className="stat-card" key={label}><div className={`stat-icon ${tone}`}><Icon size={20}/></div><p>{label}</p><strong className="stat-value">{value}</strong><span>{note}</span></article>)}</div>
