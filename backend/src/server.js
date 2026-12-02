@@ -4,6 +4,8 @@ import cors from "cors";
 import helmet from "helmet";
 import { PrismaClient } from "@prisma/client";
 import authRoutes from "./routes/auth.js";
+import studentRoutes from "./routes/students.js";
+import academicsRoutes from "./routes/academics.js";
 
 const app = express();
 const prisma = new PrismaClient();
@@ -31,6 +33,8 @@ app.get("/api/health", async (_req, res) => {
 });
 
 app.use("/api/auth", authRoutes);
+app.use("/api/students", studentRoutes);
+app.use("/api/academics", academicsRoutes);
 app.use((err, _req, res, _next) => {
   console.error("API error:", err?.message || "Unknown error");
   if (err?.message === "Origin not allowed by CORS") return res.status(403).json({ error: "Request origin is not allowed" });
