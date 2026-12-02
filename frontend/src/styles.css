@@ -67,3 +67,5 @@ input,select,textarea{max-width:100%}
  .receipt-print{position:absolute!important;left:0!important;top:0!important;width:100%!important;max-width:none!important;margin:0!important;border:0!important;box-shadow:none!important}
  .receipt-actions{display:none!important}
 }
+
+.statement-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
