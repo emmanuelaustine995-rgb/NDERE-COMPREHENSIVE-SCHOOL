@@ -3,7 +3,7 @@ import { LayoutDashboard, Users, GraduationCap, Wallet, ClipboardCheck, Calendar
 
 const nav = [
   ["Overview",LayoutDashboard,"MAIN"],["Students",Users],["Academics",GraduationCap],["Attendance",ClipboardCheck],["Assessments",FileText],["Finance",Wallet],
-  ["Teachers & Staff",UserRound,"SCHOOL"],["Timetable",CalendarDays],["Learning Resources",Library],["Reports",BarChart3],["Administration",Settings]
+  ["Teachers & Staff",UserRound,"SCHOOL"],["My Children",Users,"FAMILY"],["Timetable",CalendarDays],["Learning Resources",Library],["Reports",BarChart3],["Administration",Settings]
 ];
 const stats = [
   ["Enrolled learners","—","Connect learner records",Users,"blue"],
@@ -241,6 +241,29 @@ function ReportsPage({token}){
  return <div className="module-page"><div className="module-title-row"><div><p className="eyebrow">LEARNER PERFORMANCE</p><h1>Progress reports</h1><p className="muted">Review recorded CBC assessment outcomes for an enrolled learner.</p></div></div>{error&&<div className="module-error">{error}</div>}<section className="module-form"><div className="form-grid"><label>Select learner<select value={studentId} onChange={e=>{setStudentId(e.target.value);setReport(null);}}><option value="">Choose learner</option>{students.map(s=><option key={s.id} value={s.id}>{s.admissionNumber} · {s.firstName} {s.lastName}</option>)}</select></label><div className="form-actions"><button className="primary-action" disabled={!studentId||busy} onClick={generate}>{busy?"Preparing…":"Generate progress report"}</button></div></div></section>{report&&<><section className="panel"><p className="eyebrow">NDERE COMPREHENSIVE SCHOOL</p><h2>{report.student.name}</h2><p className="muted">Admission {report.student.admissionNumber} · {report.className} · Academic year {report.academicYear}</p></section>{Object.entries(report.subjects).map(([subject,items])=><section className="panel learners-panel" key={subject}><div className="learners-toolbar"><div><h2>{subject}</h2><p>{items.length} recorded assessment(s)</p></div></div><div className="table-scroll"><table className="learner-table"><thead><tr><th>Assessment</th><th>Type</th><th>Term</th><th>Score</th><th>Achievement</th><th>Teacher comment</th></tr></thead><tbody>{items.map((x,i)=><tr key={i}><td>{x.assessment}</td><td>{x.kind}</td><td>{x.term||"—"}</td><td>{x.score===null?"—":x.score+(x.maxScore===null?"":"/"+x.maxScore)}</td><td>{x.achievement||"—"}</td><td>{x.teacherComment||"—"}</td></tr>)}</tbody></table></div></section>)}</>}</div>;
 }
 
+
+function GuardianPortal({token,user}){
+ const [children,setChildren]=useState([]),[selected,setSelected]=useState(""),[loading,setLoading]=useState(true),[error,setError]=useState("");
+ useEffect(()=>{let live=true;fetch(API_BASE+"/api/guardian/children",{headers:{Authorization:`Bearer ${token}`}}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||"Unable to load linked learner records");return d;}).then(d=>{if(live){setChildren(d.children||[]);setSelected(d.children?.[0]?.id||"");}}).catch(e=>{if(live)setError(e.message);}).finally(()=>{if(live)setLoading(false);});return()=>{live=false;};},[token]);
+ const child=children.find(x=>x.id===selected);
+ const money=v=>"KSh "+new Intl.NumberFormat("en-KE",{maximumFractionDigits:2}).format(v||0);
+ const date=v=>v?new Date(v).toLocaleDateString("en-KE",{day:"numeric",month:"short",year:"numeric"}):"—";
+ return <div className="module-page">
+  <div className="welcome-row"><div><p className="eyebrow">FAMILY SELF-SERVICE PORTAL</p><h1>Welcome, {user.firstName}</h1><p className="muted">View information for learners officially linked to your guardian account.</p></div><div className="year-pill"><ShieldCheck size={16}/>Private family access</div></div>
+  {error&&<div className="module-error" role="alert">{error}</div>}
+  {loading?<section className="panel"><p className="empty-state">Loading your linked learner records…</p></section>:children.length===0?<section className="panel"><div className="empty-state"><Users size={28}/><h2>No learner records linked</h2><p>Please contact the school office to confirm your guardian details. This account cannot search or view unrelated learners.</p></div></section>:<>
+   <div className="guardian-layout"><section className="panel guardian-family"><div className="panel-heading"><div><h2>Your children</h2><p>Select a learner to view their school information.</p></div><span className="progress-label">{children.length} linked</span></div>
+    {children.map(x=><button key={x.id} className={`guardian-child ${selected===x.id?"selected":""}`} onClick={()=>setSelected(x.id)}><div className="guardian-avatar">{x.name.split(" ").map(n=>n[0]).slice(0,2).join("")}</div><div><strong>{x.name}</strong><span>{x.className||"Class placement pending"} · {x.admissionNumber}</span></div><span className="guardian-arrow">›</span></button>)}
+   </section>
+   {child&&<section className="guardian-detail"><div className="panel guardian-profile"><p className="eyebrow">LEARNER OVERVIEW</p><h2>{child.name}</h2><p className="muted">{child.className||"Class not assigned"} {child.academicYear?"· "+child.academicYear:""}</p><div className="guardian-metrics"><div><span>Fees charged</span><strong>{money(child.finance.charged)}</strong></div><div><span>Verified paid</span><strong>{money(child.finance.paid)}</strong></div><div><span>Balance</span><strong>{money(child.finance.balance)}</strong></div></div></div>
+    <section className="panel"><div className="panel-heading"><div><h2>Attendance</h2><p>Most recent attendance entries.</p></div></div>{child.attendance.length?child.attendance.slice(0,10).map((a,i)=><div className="check-row" key={i}><div className="check-icon"><ClipboardCheck size={17}/></div><div><strong>{date(a.date)}</strong><span>{a.session.replaceAll("_"," ")}</span></div><span className={a.status==="PRESENT"?"status-pill":"pending"}>{a.status}</span></div>):<p className="empty-state">No attendance records are available yet.</p>}</section>
+    <section className="panel"><div className="panel-heading"><div><h2>Learning progress</h2><p>Recent assessment feedback shared by the school.</p></div></div>{child.progress.length?child.progress.slice(0,12).map((p,i)=><div className="progress-entry" key={i}><div><strong>{p.subject} · {p.title}</strong><span>{p.term||"Assessment"} · {date(p.date)}</span></div><div className="progress-score">{p.score===null?(p.achievement||"Feedback"):p.score+(p.maxScore!==null?" / "+p.maxScore:"")}</div>{p.teacherComment&&<p>{p.teacherComment}</p>}</div>):<p className="empty-state">No published learning progress is available yet.</p>}</section>
+    <section className="panel"><div className="panel-heading"><div><h2>Fee statement</h2><p>Latest transactions. Only verified payments reduce the balance.</p></div></div><div className="statement-list">{child.finance.charges.slice(0,6).map((x,i)=><div className="statement-row" key={"c"+i}><div><strong>{x.description}</strong><span>{x.category} · {date(x.createdAt)}</span></div><b>{money(x.amount)}</b></div>)}{child.finance.payments.slice(0,6).map((x,i)=><div className="statement-row" key={"p"+i}><div><strong>Payment · {x.method}</strong><span>{x.status} · {date(x.createdAt)} · {x.providerReference||"No reference"}</span></div><b>{money(x.amount)}</b></div>)}</div></section>
+   </section>}</div>
+  </>}
+  <footer>For corrections or questions about these records, contact the NDERE school office.</footer>
+ </div>;
+}
 function DashboardPage({token,user,onNavigate}){
  const [data,setData]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState("");
  useEffect(()=>{let cancelled=false;setLoading(true);fetch(API_BASE+"/api/dashboard",{headers:{Authorization:`Bearer ${token}`}}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not load school overview");return d;}).then(d=>{if(!cancelled)setData(d);}).catch(e=>{if(!cancelled)setError(e.message);}).finally(()=>{if(!cancelled)setLoading(false);});return()=>{cancelled=true;};},[token]);
@@ -276,6 +299,7 @@ export default function App(){
    .catch(()=>{sessionStorage.removeItem("ndere_session");setSession("");setUser(null);})
    .finally(()=>setChecking(false));
  },[session]);
+ useEffect(()=>{if(user?.role==="PARENT")setActive("My Children");},[user]);
  if(checking) return <div className="auth-screen"><div className="auth-loading">Opening secure school workspace…</div></div>;
  if(!session||!user) return <SignIn onSignedIn={data=>{setSession(data.token);setUser(data.user);}}/>;
  const signOut=()=>{sessionStorage.removeItem("ndere_session");setSession("");setUser(null);};
@@ -283,11 +307,11 @@ export default function App(){
   <aside className={`sidebar ${menuOpen?"sidebar-open":""}`}>
    <div className="brand"><div className="brand-mark"><School size={25}/></div><div><strong>NDERE</strong><span>COMPREHENSIVE SCHOOL</span></div></div>
    <div className="school-switch"><i/>Public School<ChevronDown size={15}/></div>
-   <nav>{nav.map(([label,Icon,section])=><div key={label}>{section&&<p className="nav-section">{section}</p>}<button className={`nav-link ${active===label?"active":""}`} onClick={()=>{setActive(label);setMenuOpen(false)}}><Icon size={18}/><span>{label}</span></button></div>)}</nav>
+   <nav>{nav.filter(([label])=>user.role==="PARENT"?label==="My Children":label!=="My Children").map(([label,Icon,section])=><div key={label}>{section&&<p className="nav-section">{section}</p>}<button className={`nav-link ${active===label?"active":""}`} onClick={()=>{setActive(label);setMenuOpen(false)}}><Icon size={18}/><span>{label}</span></button></div>)}</nav>
    <div className="sidebar-bottom"><div className="secure-note"><ShieldCheck size={17}/>Secure school workspace</div><button className="profile-mini profile-button" onClick={signOut} title="Sign out"><div className="avatar">{user.firstName?.[0]||"A"}</div><div><strong>{user.firstName} {user.lastName}</strong><span>{user.role?.replaceAll("_"," ")}</span></div><span className="signout-label">Sign out</span></button></div>
   </aside>
   <main className="main-area"><header className="topbar"><button className="icon-button mobile-menu" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Toggle navigation"><Menu/></button><div className="breadcrumb">School workspace <span>/</span><strong>{active}</strong></div><div className="top-actions"><div className="search-box"><Search size={16}/><input placeholder="Search school records..." aria-label="Search school records"/></div><button className="icon-button notification" aria-label="Notifications"><Bell size={19}/><i/></button><div className="top-avatar">{user.firstName?.[0]||"A"}</div></div></header>
-   <div className="page-content">{active==="Students" ? <StudentsPage token={session}/> : active==="Academics" ? <AcademicsPage token={session}/> : active==="Attendance" ? <AttendancePage token={session}/> : active==="Assessments" ? <AssessmentsPage token={session} user={user}/> : active==="Teachers & Staff" ? <StaffPage token={session} user={user}/> : active==="Finance" ? <FinancePage token={session} user={user}/> : active==="Timetable" ? <TimetablePage token={session} user={user}/> : active==="Reports" ? <ReportsPage token={session}/> : <DashboardPage token={session} user={user} onNavigate={setActive}/>}
+   <div className="page-content">{active==="My Children" && user.role==="PARENT" ? <GuardianPortal token={session} user={user}/> : active==="Students" ? <StudentsPage token={session}/> : active==="Academics" ? <AcademicsPage token={session}/> : active==="Attendance" ? <AttendancePage token={session}/> : active==="Assessments" ? <AssessmentsPage token={session} user={user}/> : active==="Teachers & Staff" ? <StaffPage token={session} user={user}/> : active==="Finance" ? <FinancePage token={session} user={user}/> : active==="Timetable" ? <TimetablePage token={session} user={user}/> : active==="Reports" ? <ReportsPage token={session}/> : <DashboardPage token={session} user={user} onNavigate={setActive}/>}
    </div>
   </main>
  </div>
