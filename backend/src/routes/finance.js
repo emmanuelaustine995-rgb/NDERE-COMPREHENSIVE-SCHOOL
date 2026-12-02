@@ -73,14 +73,28 @@ router.post("/payments/:id/verify",managers,async(req,res,next)=>{try{
  res.json({message:"Payment verified and official receipt issued. The receipt number is now part of the permanent finance record.",payment});
  }catch(e){if(e.status)return res.status(e.status).json({error:e.message});next(e);}});
 
+router.post("/payments/:id/reverse",managers,async(req,res,next)=>{try{
+ const parsed=z.object({reason:z.string().trim().min(10).max(500)}).safeParse(req.body);
+ if(!parsed.success)return res.status(400).json({error:"Provide a clear reversal reason of at least 10 characters"});
+ const result=await prisma.$transaction(async tx=>{
+  const existing=await tx.payment.findFirst({where:{id:req.params.id,student:{schoolId:req.user.schoolId}},select:{id:true,status:true,amount:true,providerReference:true,receiptNumber:true,studentId:true}});
+  if(!existing)throw Object.assign(new Error("Payment not found"),{status:404});
+  if(existing.status!==PaymentStatus.CONFIRMED)throw Object.assign(new Error("Only a verified payment can be reversed. Refresh the finance register."),{status:409});
+  const changed=await tx.payment.updateMany({where:{id:existing.id,status:PaymentStatus.CONFIRMED},data:{status:PaymentStatus.REVERSED}});
+  if(changed.count!==1)throw Object.assign(new Error("This payment has already been processed. Refresh the finance register."),{status:409});
+  await tx.auditLog.create({data:{schoolId:req.user.schoolId,userId:req.user.id,action:"PAYMENT_REVERSED",entityType:"Payment",entityId:existing.id,details:{amount:Number(existing.amount),reference:existing.providerReference,receiptNumber:existing.receiptNumber,reason:parsed.data.reason}}});
+  return {id:existing.id,receiptNumber:existing.receiptNumber};
+ });
+ res.json({message:"Payment reversed. The original receipt remains in the audit history and is marked reversed.",payment:result});
+ }catch(e){if(e.status)return res.status(e.status).json({error:e.message});next(e);}});
 router.get("/payments/:id/receipt",async(req,res,next)=>{try{
  if(![UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.BURSAR,UserRole.PARENT].includes(req.user.role))return res.status(403).json({error:"You are not authorised to view payment receipts"});
- const payment=await prisma.payment.findFirst({where:{id:req.params.id,status:PaymentStatus.CONFIRMED,receiptNumber:{not:null},student:{schoolId:req.user.schoolId}},include:{student:{select:{id:true,schoolId:true,admissionNumber:true,firstName:true,middleName:true,lastName:true,school:{select:{name:true,county:true}},guardians:{select:{guardianId:true}}}},receivedBy:{select:{firstName:true,lastName:true}}}});
+ const payment=await prisma.payment.findFirst({where:{id:req.params.id,status:{in:[PaymentStatus.CONFIRMED,PaymentStatus.REVERSED]},receiptNumber:{not:null},student:{schoolId:req.user.schoolId}},include:{student:{select:{id:true,schoolId:true,admissionNumber:true,firstName:true,middleName:true,lastName:true,school:{select:{name:true,county:true}},guardians:{select:{guardianId:true}}}},receivedBy:{select:{firstName:true,lastName:true}}}});
  if(!payment)return res.status(404).json({error:"Confirmed receipt not found"});
  if(req.user.role===UserRole.PARENT){
   const account=await prisma.user.findFirst({where:{id:req.user.id,schoolId:req.user.schoolId,role:UserRole.PARENT,isActive:true},select:{guardianId:true}});
   if(!account?.guardianId||!payment.student.guardians.some(x=>x.guardianId===account.guardianId))return res.status(403).json({error:"This receipt is not linked to your guardian account"});
  }
- res.json({receipt:{receiptNumber:payment.receiptNumber,issuedAt:payment.receiptIssuedAt,school:payment.student.school,learner:{name:[payment.student.firstName,payment.student.middleName,payment.student.lastName].filter(Boolean).join(" "),admissionNumber:payment.student.admissionNumber},amount:Number(payment.amount),currency:"KES",method:payment.method,providerReference:payment.providerReference,receivedAt:payment.receivedAt,receivedBy:payment.receivedBy?[payment.receivedBy.firstName,payment.receivedBy.lastName].join(" "):"School finance office"}});
+ res.json({receipt:{status:payment.status,receiptNumber:payment.receiptNumber,issuedAt:payment.receiptIssuedAt,school:payment.student.school,learner:{name:[payment.student.firstName,payment.student.middleName,payment.student.lastName].filter(Boolean).join(" "),admissionNumber:payment.student.admissionNumber},amount:Number(payment.amount),currency:"KES",method:payment.method,providerReference:payment.providerReference,receivedAt:payment.receivedAt,receivedBy:payment.receivedBy?[payment.receivedBy.firstName,payment.receivedBy.lastName].join(" "):"School finance office"}});
  }catch(e){next(e);}});
 export default router;
