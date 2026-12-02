@@ -88,7 +88,8 @@ router.post("/guardian-invitations/accept", guardianInviteLimit, async(req,res,n
   const now=new Date();
   const invite=await prisma.guardianInvite.findFirst({where:{tokenHash,usedAt:null,revokedAt:null,expiresAt:{gt:now}},include:{guardian:true,school:true}});
   if(!invite)return res.status(400).json({error:"This invitation is invalid, expired or already used. Ask the school for a new invitation."});
-  if(invite.guardian.userId)return res.status(409).json({error:"A portal account already exists for this guardian"});
+  const linkedUser=await prisma.user.findFirst({where:{guardianId:invite.guardianId},select:{id:true}});
+  if(linkedUser)return res.status(409).json({error:"A portal account already exists for this guardian"});
   const email=invite.guardian.email?.trim().toLowerCase();
   if(!email)return res.status(400).json({error:"The school must add a verified email address before this invitation can be accepted"});
   const passwordHash=await bcrypt.hash(parsed.data.password,12);
