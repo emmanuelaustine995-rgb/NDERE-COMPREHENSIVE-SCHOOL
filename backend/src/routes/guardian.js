@@ -15,14 +15,21 @@ router.get("/children",async(req,res,next)=>{try{
     enrollments:{where:{status:"ACTIVE",academicYear:{isCurrent:true}},take:1,include:{classStream:{include:{grade:{select:{name:true,level:true}}}},academicYear:{select:{name:true}}}},
     attendance:{orderBy:{date:"desc"},take:20,select:{date:true,session:true,status:true}},
     assessmentResults:{orderBy:{assessment:{assessmentDate:"desc"}},take:30,select:{score:true,achievement:true,teacherComment:true,assessment:{select:{title:true,kind:true,assessmentDate:true,maxScore:true,subject:{select:{name:true}},term:{select:{name:true}}}}}},
-    feeCharges:{orderBy:{createdAt:"desc"},take:50,select:{description:true,category:true,amount:true,academicYear:true,createdAt:true}},
-    payments:{orderBy:{createdAt:"desc"},take:30,select:{amount:true,method:true,status:true,providerReference:true,createdAt:true,receivedAt:true}}
+    feeCharges:{orderBy:{createdAt:"desc"},take:10,select:{description:true,category:true,amount:true,academicYear:true,createdAt:true}},
+    payments:{orderBy:{createdAt:"desc"},take:10,select:{amount:true,method:true,status:true,providerReference:true,createdAt:true,receivedAt:true}}
    }
   }}
  });
+ const ids=links.map(x=>x.student.id);
+ const [chargeTotals,paymentTotals]=ids.length?await Promise.all([
+  prisma.feeCharge.groupBy({by:["studentId"],where:{studentId:{in:ids}},_sum:{amount:true}}),
+  prisma.payment.groupBy({by:["studentId"],where:{studentId:{in:ids},status:PaymentStatus.CONFIRMED},_sum:{amount:true}})
+ ]):[[],[]];
+ const chargedByStudent=new Map(chargeTotals.map(x=>[x.studentId,Number(x._sum.amount||0)]));
+ const paidByStudent=new Map(paymentTotals.map(x=>[x.studentId,Number(x._sum.amount||0)]));
  const children=links.map(({isPrimary,student})=>{
-  const charged=student.feeCharges.reduce((n,x)=>n+Number(x.amount),0);
-  const paid=student.payments.filter(x=>x.status===PaymentStatus.CONFIRMED).reduce((n,x)=>n+Number(x.amount),0);
+  const charged=chargedByStudent.get(student.id)||0;
+  const paid=paidByStudent.get(student.id)||0;
   const enrollment=student.enrollments[0];
   return {id:student.id,admissionNumber:student.admissionNumber,name:[student.firstName,student.middleName,student.lastName].filter(Boolean).join(" "),isPrimary,className:enrollment?enrollment.classStream.grade.name+" "+enrollment.classStream.name:null,academicYear:enrollment?.academicYear.name||null,attendance:student.attendance,progress:student.assessmentResults.map(x=>({score:x.score===null?null:Number(x.score),achievement:x.achievement,teacherComment:x.teacherComment,title:x.assessment.title,kind:x.assessment.kind,date:x.assessment.assessmentDate,maxScore:x.assessment.maxScore===null?null:Number(x.assessment.maxScore),subject:x.assessment.subject.name,term:x.assessment.term?.name||null})),finance:{charged,paid,balance:Math.max(0,charged-paid),credit:Math.max(0,paid-charged),charges:student.feeCharges,payments:student.payments}};
  });
