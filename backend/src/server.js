@@ -15,6 +15,7 @@ import dashboardRoutes from "./routes/dashboard.js";
 import guardianRoutes from "./routes/guardian.js";
 import noticeRoutes from "./routes/notices.js";
 import auditRoutes from "./routes/audit.js";
+import teachingRoutes from "./routes/teaching.js";
 
 const app = express();
 const prisma = new PrismaClient();
@@ -55,6 +56,7 @@ app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/guardian", guardianRoutes);
 app.use("/api/notices", noticeRoutes);
 app.use("/api/audit", auditRoutes);
+app.use("/api/teaching", teachingRoutes);
 app.use((err, _req, res, _next) => {
   console.error("API error:", err?.message || "Unknown error");
   if (err?.message === "Origin not allowed by CORS") return res.status(403).json({ error: "Request origin is not allowed" });
