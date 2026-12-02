@@ -46,6 +46,7 @@ jobs:
           node --check backend/src/routes/academics.js
           node --check backend/src/routes/staff.js
           node --check backend/src/routes/teaching.js
+          node --check backend/src/routes/reports.js
           node --check backend/src/routes/enrollments.js
           node --check backend/src/routes/attendance.js
           node --check backend/src/routes/finance.js
