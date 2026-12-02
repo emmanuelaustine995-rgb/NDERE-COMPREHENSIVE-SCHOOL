@@ -25,9 +25,9 @@ router.get("/summary",managers,async(req,res,next)=>{try{
  const schoolId=req.user.schoolId;
  const students=await prisma.student.findMany({where:{schoolId,isActive:true},select:{id:true,admissionNumber:true,firstName:true,middleName:true,lastName:true,feeCharges:{select:{amount:true}},payments:{where:{status:PaymentStatus.CONFIRMED},select:{amount:true}}},orderBy:{lastName:"asc"}});
  let billed=0,collected=0;
- const rows=students.map(s=>{const charged=s.feeCharges.reduce((n,x)=>n+Number(x.amount),0),paid=s.payments.reduce((n,x)=>n+Number(x.amount),0);billed+=charged;collected+=paid;return {id:s.id,admissionNumber:s.admissionNumber,name:[s.firstName,s.middleName,s.lastName].filter(Boolean).join(" "),charged,paid,balance:charged-paid};});
+ const rows=students.map(s=>{const charged=s.feeCharges.reduce((n,x)=>n+Number(x.amount),0),paid=s.payments.reduce((n,x)=>n+Number(x.amount),0);billed+=charged;collected+=paid;return {id:s.id,admissionNumber:s.admissionNumber,name:[s.firstName,s.middleName,s.lastName].filter(Boolean).join(" "),charged,paid,balance:Math.max(0,charged-paid),credit:Math.max(0,paid-charged)};});
  const payments=await prisma.payment.findMany({where:{student:{schoolId}},orderBy:{createdAt:"desc"},take:30,select:{id:true,amount:true,method:true,status:true,providerReference:true,payerPhone:true,createdAt:true,receivedAt:true,student:{select:{admissionNumber:true,firstName:true,lastName:true}}}});
- res.json({summary:{learners:students.length,billed,collected,outstanding:billed-collected},accounts:rows,payments});
+ res.json({summary:{learners:students.length,billed,collected,outstanding:Math.max(0,billed-collected),credit:Math.max(0,collected-billed)},accounts:rows,payments});
  }catch(e){next(e);}});
 
 router.post("/charges",managers,async(req,res,next)=>{try{
@@ -63,12 +63,12 @@ router.post("/payments/:id/verify",managers,async(req,res,next)=>{try{
  const payment=await prisma.$transaction(async tx=>{
   const existing=await tx.payment.findFirst({where:{id:req.params.id,student:{schoolId:req.user.schoolId}},select:{id:true,status:true}});
   if(!existing)throw Object.assign(new Error("Payment not found"),{status:404});
-  if(existing.status!==PaymentStatus.PENDING)throw Object.assign(new Error("Only pending payments can be verified"),{status:409});
-  const updated=await tx.payment.update({where:{id:existing.id},data:{status:PaymentStatus.CONFIRMED,verifiedAt:new Date(),receivedAt:new Date(),receivedByUserId:req.user.id}});
+  const claimed=await tx.payment.updateMany({where:{id:existing.id,status:PaymentStatus.PENDING},data:{status:PaymentStatus.CONFIRMED,verifiedAt:new Date(),receivedAt:new Date(),receivedByUserId:req.user.id}});
+  if(claimed.count!==1)throw Object.assign(new Error("This payment has already been processed. Refresh the finance register."),{status:409});
+  const updated=await tx.payment.findUnique({where:{id:existing.id}});
   await tx.auditLog.create({data:{schoolId:req.user.schoolId,userId:req.user.id,action:"PAYMENT_CONFIRMED",entityType:"Payment",entityId:updated.id,details:{amount:Number(updated.amount),reference:updated.providerReference}}});
   return updated;
  });
- res.json({message:"Payment verified and receipt issued",payment});
+ res.json({message:"Payment verified and added to the learner's balance. Use the payment reference when reconciling this entry.",payment});
  }catch(e){if(e.status)return res.status(e.status).json({error:e.message});next(e);}});
-
 export default router;
