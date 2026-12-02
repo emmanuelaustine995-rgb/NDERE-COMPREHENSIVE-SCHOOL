@@ -111,3 +111,5 @@ input,select,textarea{max-width:100%}
 }
 
 .term-summary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.term-summary-card{border:1px solid #e8edf3;border-radius:9px;padding:14px;background:#fbfcfe}.term-summary-card strong,.term-summary-card span{display:block}.term-summary-card strong{font:700 12px Manrope,sans-serif;color:#263e58}.term-summary-card span{font-size:10px;color:#8492a2;margin-top:6px}.curriculum-groups{display:grid;gap:18px}.curriculum-group h3{font:700 12px Manrope,sans-serif;color:#314b66;margin:0 0 10px}.curriculum-tags{display:flex;flex-wrap:wrap;gap:7px}.curriculum-tags span{font-size:10px;color:#48627c;background:#f0f5fa;border:1px solid #e4ebf2;border-radius:20px;padding:7px 10px}@media(max-width:600px){.term-summary-grid{grid-template-columns:1fr}}
+
+.guardian-toggle{display:flex;align-items:center;gap:9px;margin:15px 0;color:#52677d;font-size:11px}.guardian-toggle input{width:16px;height:16px;accent-color:#1d659b}.dashboard-note{font-size:10px;color:#8796a7;margin:19px 2px 0}.admission-form{max-width:850px}
