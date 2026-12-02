@@ -11,6 +11,13 @@ router.get("/",teaching,async(req,res,next)=>{try{
  if(classStreamId)where.classStreamId=String(classStreamId);
  if(academicYearId)where.academicYearId=String(academicYearId);
  else where.academicYear={schoolId:req.user.schoolId};
+ if([UserRole.TEACHER,UserRole.CLASS_TEACHER].includes(req.user.role)){
+  const profile=await prisma.teacherProfile.findUnique({where:{userId:req.user.id}});
+  const assignments=profile?await prisma.teacherAssignment.findMany({where:{teacherProfileId:profile.id,...(academicYearId?{academicYearId:String(academicYearId)}:{academicYear:{schoolId:req.user.schoolId,isCurrent:true}})},select:{classStreamId:true}}):[];
+  const allowedIds=[...new Set(assignments.map(x=>x.classStreamId))];
+  if(classStreamId&&!allowedIds.includes(String(classStreamId)))return res.status(403).json({error:"You are not assigned to this class timetable"});
+  where.classStreamId={in:allowedIds};
+ }
  const entries=await prisma.timetableEntry.findMany({where,orderBy:[{dayOfWeek:"asc"},{startTime:"asc"}],include:{subject:{select:{name:true,code:true}},classStream:{select:{name:true,grade:{select:{name:true}}}},teacherProfile:{select:{user:{select:{firstName:true,lastName:true}}}},academicYear:{select:{name:true}}}});
  res.json({entries});
  }catch(e){next(e);}});
