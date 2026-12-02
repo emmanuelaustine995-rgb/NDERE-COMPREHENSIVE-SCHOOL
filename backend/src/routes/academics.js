@@ -35,4 +35,78 @@ router.post("/years",allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER
  });
  res.status(201).json({year});
  }catch(e){if(e.code==="P2002")return res.status(409).json({error:"That academic year already exists"});next(e);}});
+
+const managerRoles=allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER);
+const teachingRoles=allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.CLASS_TEACHER,UserRole.TEACHER);
+router.get("/subjects",async(req,res,next)=>{try{
+ const subjects=await prisma.subject.findMany({where:{schoolId:req.user.schoolId},orderBy:{name:"asc"}});
+ res.json({subjects});
+ }catch(e){next(e);}});
+router.post("/subjects",managerRoles,async(req,res,next)=>{try{
+ const p=z.object({name:z.string().trim().min(2).max(100),code:z.string().trim().max(20).optional()}).safeParse(req.body);
+ if(!p.success)return res.status(400).json({error:"Enter a subject name and optional code"});
+ const subject=await prisma.subject.create({data:{schoolId:req.user.schoolId,name:p.data.name,code:p.data.code||null}});
+ await prisma.auditLog.create({data:{schoolId:req.user.schoolId,userId:req.user.id,action:"SUBJECT_CREATED",entityType:"Subject",entityId:subject.id}});
+ res.status(201).json({subject});
+ }catch(e){if(e.code==="P2002")return res.status(409).json({error:"That subject already exists"});next(e);}});
+router.post("/terms",managerRoles,async(req,res,next)=>{try{
+ const p=z.object({academicYearId:z.string().min(1),name:z.string().trim().min(2).max(30),startDate:z.string().date(),endDate:z.string().date()}).safeParse(req.body);
+ if(!p.success)return res.status(400).json({error:"Enter valid term details"});
+ const d=p.data,start=new Date(d.startDate+"T00:00:00.000Z"),end=new Date(d.endDate+"T00:00:00.000Z");
+ const year=await prisma.academicYear.findFirst({where:{id:d.academicYearId,schoolId:req.user.schoolId}});
+ if(!year)return res.status(404).json({error:"Academic year not found"});
+ if(start<year.startDate||end>year.endDate||end<=start)return res.status(400).json({error:"Term dates must fall within the selected academic year"});
+ const term=await prisma.term.create({data:{academicYearId:year.id,name:d.name,startDate:start,endDate:end}});
+ await prisma.auditLog.create({data:{schoolId:req.user.schoolId,userId:req.user.id,action:"ACADEMIC_TERM_CREATED",entityType:"Term",entityId:term.id}});
+ res.status(201).json({term});
+ }catch(e){if(e.code==="P2002")return res.status(409).json({error:"That term already exists in this academic year"});next(e);}});
+router.get("/assessments",teachingRoles,async(req,res,next)=>{try{
+ const assessments=await prisma.assessment.findMany({where:{classStream:{grade:{schoolId:req.user.schoolId}}},orderBy:{assessmentDate:"desc"},take:100,include:{subject:{select:{name:true,code:true}},classStream:{select:{name:true,grade:{select:{name:true}}}},academicYear:{select:{name:true}},term:{select:{name:true}},_count:{select:{results:true}}}});
+ res.json({assessments});
+ }catch(e){next(e);}});
+router.post("/assessments",teachingRoles,async(req,res,next)=>{try{
+ const p=z.object({title:z.string().trim().min(2).max(120),kind:z.enum(["FORMATIVE","SUMMATIVE","PROJECT","OBSERVATION"]),maxScore:z.number().positive().max(100000).optional(),assessmentDate:z.string().date(),classStreamId:z.string().min(1),subjectId:z.string().min(1),academicYearId:z.string().min(1),termId:z.string().min(1).optional()}).safeParse(req.body);
+ if(!p.success)return res.status(400).json({error:"Check the assessment details and score limit"});
+ const d=p.data;
+ const [stream,subject,year,term,profile]=await Promise.all([
+  prisma.classStream.findFirst({where:{id:d.classStreamId,grade:{schoolId:req.user.schoolId}}}),
+  prisma.subject.findFirst({where:{id:d.subjectId,schoolId:req.user.schoolId}}),
+  prisma.academicYear.findFirst({where:{id:d.academicYearId,schoolId:req.user.schoolId}}),
+  d.termId?prisma.term.findFirst({where:{id:d.termId,academicYear:{schoolId:req.user.schoolId,id:d.academicYearId}}}):Promise.resolve(null),
+  prisma.teacherProfile.findUnique({where:{userId:req.user.id}})
+ ]);
+ if(!stream||!subject||!year||(d.termId&&!term))return res.status(404).json({error:"The selected class, subject, year or term is not available in this school"});
+ if([UserRole.TEACHER,UserRole.CLASS_TEACHER].includes(req.user.role)){
+  const assigned=profile&&await prisma.teacherAssignment.findFirst({where:{teacherProfileId:profile.id,classStreamId:stream.id,subjectId:subject.id,academicYearId:year.id}});
+  if(!assigned)return res.status(403).json({error:"You are not assigned to teach this subject in this class"});
+ }
+ const assessment=await prisma.assessment.create({data:{title:d.title,kind:d.kind,maxScore:d.maxScore??null,assessmentDate:new Date(d.assessmentDate+"T00:00:00.000Z"),classStreamId:stream.id,subjectId:subject.id,academicYearId:year.id,termId:d.termId||null,createdById:req.user.id}});
+ await prisma.auditLog.create({data:{schoolId:req.user.schoolId,userId:req.user.id,action:"CBC_ASSESSMENT_CREATED",entityType:"Assessment",entityId:assessment.id}});
+ res.status(201).json({assessment});
+ }catch(e){next(e);}});
+router.get("/assessments/:id/results",teachingRoles,async(req,res,next)=>{try{
+ const assessment=await prisma.assessment.findFirst({where:{id:req.params.id,classStream:{grade:{schoolId:req.user.schoolId}}},include:{results:{include:{student:{select:{id:true,admissionNumber:true,firstName:true,lastName:true}}}},classStream:{select:{id:true,name:true}}}});
+ if(!assessment)return res.status(404).json({error:"Assessment not found"});
+ res.json({assessment});
+ }catch(e){next(e);}});
+router.post("/assessments/:id/results",teachingRoles,async(req,res,next)=>{try{
+ const p=z.object({results:z.array(z.object({studentId:z.string().min(1),score:z.number().min(0).optional(),achievement:z.string().trim().max(80).optional(),teacherComment:z.string().trim().max(500).optional()})).min(1).max(100)}).safeParse(req.body);
+ if(!p.success)return res.status(400).json({error:"Enter valid learner results"});
+ const assessment=await prisma.assessment.findFirst({where:{id:req.params.id,classStream:{grade:{schoolId:req.user.schoolId}}}});
+ if(!assessment)return res.status(404).json({error:"Assessment not found"});
+ if(assessment.maxScore!==null&&p.data.results.some(r=>r.score!==undefined&&r.score>Number(assessment.maxScore)))return res.status(400).json({error:"A score cannot exceed the assessment maximum"});
+ const ids=p.data.results.map(r=>r.studentId);
+ if(new Set(ids).size!==ids.length)return res.status(400).json({error:"A learner appears more than once"});
+ const enrolled=await prisma.enrollment.findMany({where:{studentId:{in:ids},classStreamId:assessment.classStreamId,academicYearId:assessment.academicYearId,status:"ACTIVE",student:{schoolId:req.user.schoolId}},select:{studentId:true}});
+ if(enrolled.length!==ids.length)return res.status(400).json({error:"Every learner must be actively enrolled in this class and year"});
+ await prisma.$transaction(async tx=>{
+  for(const r of p.data.results)await tx.assessmentResult.upsert({
+   where:{assessmentId_studentId:{assessmentId:assessment.id,studentId:r.studentId}},
+   create:{assessmentId:assessment.id,studentId:r.studentId,score:r.score??null,achievement:r.achievement||null,teacherComment:r.teacherComment||null},
+   update:{score:r.score??null,achievement:r.achievement||null,teacherComment:r.teacherComment||null}
+  });
+  await tx.auditLog.create({data:{schoolId:req.user.schoolId,userId:req.user.id,action:"CBC_ASSESSMENT_RESULTS_SAVED",entityType:"Assessment",entityId:assessment.id,details:{count:p.data.results.length}}});
+ });
+ res.json({message:"Assessment results saved",count:p.data.results.length});
+ }catch(e){next(e);}});
 export default router;
