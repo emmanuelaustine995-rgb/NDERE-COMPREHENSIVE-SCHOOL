@@ -87,7 +87,7 @@ router.post("/",canManage,async(req,res,next)=>{try{
    create:{schoolId:req.user.schoolId,year,lastNumber:1},
    update:{lastNumber:{increment:1}}
   });
-  let admissionNumber=`ND-${year}-${String(sequence.lastNumber).padStart(5,"0")}`;
+  let admissionNumber=`${String(year).slice(-2)}-${String(sequence.lastNumber).padStart(3,"0")}`;
   // Skip any older manually-entered number if it happens to occupy the sequence.
   while(await tx.student.findFirst({where:{schoolId:req.user.schoolId,admissionNumber},select:{id:true}})){
    sequence=await tx.admissionSequence.update({
