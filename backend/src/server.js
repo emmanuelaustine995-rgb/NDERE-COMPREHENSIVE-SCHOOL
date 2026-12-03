@@ -24,7 +24,7 @@ const app = express();
 app.set("trust proxy", 1);
 const prisma = new PrismaClient();
 const port = Number(process.env.PORT || 4000);
-const allowedOrigins = (process.env.FRONTEND_ORIGIN || "http://localhost:5173").split(",").map(v => v.trim());
+const allowedOrigins = (process.env.FRONTEND_ORIGIN || "http://localhost:5173,https://nderecomprehensive.name.ng,https://www.nderecomprehensive.name.ng,https://ndere-school-web.onrender.com").split(",").map(v => v.trim()).filter(Boolean);
 
 app.disable("x-powered-by");
 app.use(helmet());
