@@ -3,7 +3,7 @@ import { PrismaClient, UserRole, LearnerReportStatus } from "@prisma/client";
 import { z } from "zod";
 import { requireAuth, allowRoles } from "../middleware/auth.js";
 import { learningAreasForGrade } from "../services/schoolSetup.js";
-import { sendSchoolNotifications } from "../services/notifications.js";
+import { sendSchoolNotifications, sendSchoolNotification } from "../services/notifications.js";
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -145,6 +145,60 @@ router.post("/:id/release", leaders, async (req, res, next) => {
     const portal = process.env.FRONTEND_URL || "https://ndere-school-web.onrender.com";
     void sendSchoolNotifications(phones, "NDERE COMPREHENSIVE SCHOOL: A learner report for " + (student?.firstName || "your learner") + " " + (student?.lastName || "") + " has been released. Sign in to the parent portal to view it: " + portal);
     res.json({ message: "Report released. SMS and WhatsApp notifications are being sent where configured.", report: updated });
+  } catch (error) { next(error); }
+});
+
+
+router.post("/class/share", reviewers, async (req, res, next) => {
+  try {
+    const p = z.object({ classStreamId: z.string().min(1), academicYearId: z.string().min(1), termId: z.string().min(1) }).safeParse(req.body);
+    if (!p.success) return res.status(400).json({ error: "Choose a class, academic year and term." });
+    const { classStreamId, academicYearId, termId } = p.data;
+    const stream = await prisma.classStream.findFirst({ where: { id: classStreamId, grade: { schoolId: req.user.schoolId } }, include: { grade: true } });
+    const year = await prisma.academicYear.findFirst({ where: { id: academicYearId, schoolId: req.user.schoolId } });
+    const term = await prisma.term.findFirst({ where: { id: termId, academicYearId } });
+    if (!stream || !year || !term) return res.status(404).json({ error: "Selected class, year or term was not found." });
+    if (!await isClassTeacher(req, stream.id, year.id)) return res.status(403).json({ error: "Only the appointed class teacher or school leadership can share this class's reports." });
+    const reports = await prisma.learnerReport.findMany({
+      where: { classStreamId, academicYearId, termId, status: LearnerReportStatus.APPROVED, student: { schoolId: req.user.schoolId, isActive: true } },
+      include: { student: { include: { guardians: { include: { guardian: { select: { firstName: true, lastName: true, phone: true } } } } } }
+    });
+    if (!reports.length) return res.status(409).json({ error: "There are no approved reports ready to share. Submit and approve the class reports first." });
+    const assessments = await prisma.assessment.findMany({
+      where: { classStreamId, academicYearId, termId, submittedAt: { not: null } },
+      include: { subject: { select: { name: true } }, results: { select: { studentId: true, score: true, maxScore: true, achievement: true } } },
+      orderBy: { subject: { name: "asc" } }
+    });
+    const delivery = [];
+    for (const report of reports) {
+      const student = report.student;
+      const guardianPhones = [...new Set((student.guardians || []).map(x => x.guardian.phone).filter(Boolean))];
+      const fullName = [student.firstName, student.middleName, student.lastName].filter(Boolean).join(" ");
+      const lines = assessments.map(a => {
+        const result = a.results.find(x => x.studentId === student.id);
+        const value = result ? (result.achievement || (result.score !== null ? String(Number(result.score)) + (result.maxScore !== null ? "/" + String(Number(result.maxScore)) : "") : "N/A")) : "N/A";
+        return a.subject.name + ": " + value;
+      });
+      const message = [
+        "NDERE COMPREHENSIVE SCHOOL",
+        "CBC learner progress report",
+        "Learner: " + fullName,
+        "Admission: " + student.admissionNumber,
+        "Class: " + stream.grade.name + " " + stream.name,
+        "Term: " + term.name + " " + year.name,
+        ...lines,
+        report.classTeacherComment ? "Class teacher: " + report.classTeacherComment : "",
+        report.headteacherComment ? "School remarks: " + report.headteacherComment : "",
+        "The detailed report is available in your secure parent portal."
+      ].filter(Boolean).join("\n").slice(0, 4000);
+      await prisma.learnerReport.update({ where: { id: report.id }, data: { status: LearnerReportStatus.RELEASED, releasedAt: new Date() } });
+      const sent = [];
+      for (const phone of guardianPhones) sent.push({ phone, ...(await sendSchoolNotification(phone, message)) });
+      delivery.push({ learner: fullName, admissionNumber: student.admissionNumber, guardianCount: guardianPhones.length, sent });
+      await prisma.auditLog.create({ data: { schoolId: req.user.schoolId, userId: req.user.id, action: "CLASS_LEARNER_REPORT_SHARED", entityType: "LearnerReport", entityId: report.id, details: { guardianCount: guardianPhones.length, classStreamId, termId } } });
+    }
+    const notified = delivery.filter(x => x.sent.some(s => s.results?.some(r => r.ok))).length;
+    res.json({ message: "Approved reports released individually. Each linked guardian was sent only their learner's report summary.", learners: delivery.length, notified, delivery });
   } catch (error) { next(error); }
 });
 
