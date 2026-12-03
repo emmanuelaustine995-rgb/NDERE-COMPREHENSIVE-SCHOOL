@@ -8,7 +8,7 @@ import { sendSchoolNotification } from "../services/notifications.js";
 
 const router = Router();
 const prisma = new PrismaClient();
-const managers = allowRoles(UserRole.HEADTEACHER, UserRole.DEPUTY_HEADTEACHER);
+const managers = allowRoles(UserRole.HEADTEACHER, UserRole.DEPUTY_HEADTEACHER, UserRole.HOD);
 const staffRoles = [UserRole.DEPUTY_HEADTEACHER, UserRole.HOD, UserRole.BURSAR, UserRole.TEACHER, UserRole.CLASS_TEACHER, UserRole.LIBRARIAN, UserRole.STOREKEEPER];
 
 const createSchema = z.object({
@@ -40,7 +40,7 @@ router.get("/", managers, async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
-router.post("/", allowRoles(UserRole.HEADTEACHER), async (req, res, next) => {
+router.post("/", managers, async (req, res, next) => {
   try {
     const parsed = createSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: "Please check the staff details", details: parsed.error.flatten() });
