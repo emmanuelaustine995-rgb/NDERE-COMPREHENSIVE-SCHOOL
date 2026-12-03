@@ -484,12 +484,14 @@ function TeachingHubPage({token,user}) {
 
 function DashboardPage({token,user,onNavigate}){
  const [data,setData]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState("");
+ const [timeGreeting,setTimeGreeting]=useState(()=>{const h=new Date().getHours();return h>=5&&h<12?"Good morning":h>=12&&h<17?"Good afternoon":h>=17&&h<21?"Good evening":"Good night";});
+ useEffect(()=>{const updateGreeting=()=>{const h=new Date().getHours();setTimeGreeting(h>=5&&h<12?"Good morning":h>=12&&h<17?"Good afternoon":h>=17&&h<21?"Good evening":"Good night");};updateGreeting();const timer=setInterval(updateGreeting,60000);return()=>clearInterval(timer);},[]);
  useEffect(()=>{let cancelled=false;setLoading(true);fetch(API_BASE+"/api/dashboard",{headers:{Authorization:`Bearer ${token}`}}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not load school overview");return d;}).then(d=>{if(!cancelled)setData(d);}).catch(e=>{if(!cancelled)setError(e.message);}).finally(()=>{if(!cancelled)setLoading(false);});return()=>{cancelled=true;};},[token]);
  const money=v=>"KSh "+new Intl.NumberFormat("en-KE",{maximumFractionDigits:0}).format(v||0);
  const metrics=data?[["Enrolled learners",data.summary.learners,"Active learner records",Users,"blue"],["Teaching & support staff",data.summary.staff,"Active staff accounts",GraduationCap,"green"],["Attendance today",data.summary.attendanceMarked+" / "+data.summary.learners,"Learners with a register entry",ClipboardCheck,"gold"],["Confirmed fee collections",money(data.summary.feeCollections),"Verified payments only",Wallet,"violet"]]:[];
  const icons={academicYear:CalendarDays,grades:GraduationCap,streams:Users,subjects:Library,staff:UserRound,learners:Users};
  return <div className="module-page">
-  <div className="welcome-row"><div><p className="eyebrow">SCHOOL MANAGEMENT OVERVIEW</p><h1>Good day, {user.firstName}</h1><p className="muted">Your NDERE school operations at a glance.</p></div><div className="year-pill"><CalendarDays size={16}/>Academic year <strong>{data?.academicYear?.name||"Not configured"}</strong></div></div>
+  <div className="welcome-row"><div><p className="eyebrow">SCHOOL MANAGEMENT OVERVIEW</p><h1>{timeGreeting}, {user.firstName}</h1><p className="muted">Welcome back to your NDERE school workspace.</p></div><div className="year-pill"><CalendarDays size={16}/>Academic year <strong>{data?.academicYear?.name||"Not configured"}</strong></div></div>
   {error&&<div className="module-error" role="alert">{error}</div>}
   {loading?<section className="panel"><p className="empty-state">Loading verified school statistics…</p></section>:data&&<>
    <div className="section-heading"><div><h2>School at a glance</h2><p>Live totals from the school records.</p></div><button className="text-action" onClick={()=>onNavigate("Reports")}>View reports <ArrowUpRight size={15}/></button></div>
