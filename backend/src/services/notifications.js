@@ -25,7 +25,7 @@ async function postJson(url, token, body) {
     (Array.isArray(payload?.failed_recipients) && payload.failed_recipients.length > 0) ||
     (Array.isArray(payload?.invalid_recipients) && payload.invalid_recipients.length > 0);
   if (!response.ok || rejected) {
-    const detail = String(payload?.message || payload?.error || payload?.responseMessage || payload?.responseCode || "request rejected").slice(0, 180);
+    const detail = String(payload?.message || payload?.error || payload?.responseMessage || payload?.responseCode || (payload?.failed_recipients?.length ? "provider rejected the recipient" : "") || (payload?.invalid_recipients?.length ? "recipient is not a valid WhatsApp number" : "") || "request rejected").slice(0, 180);
     throw new Error(`Provider HTTP ${response.status}: ${detail}`);
   }
   return payload;
