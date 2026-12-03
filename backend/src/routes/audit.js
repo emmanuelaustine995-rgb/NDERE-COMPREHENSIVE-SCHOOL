@@ -5,7 +5,7 @@ import { requireAuth } from "../middleware/auth.js";
 
 const router = Router();
 const prisma = new PrismaClient();
-const leaders = [UserRole.HEADTEACHER, UserRole.DEPUTY_HEADTEACHER];
+const leaders = [UserRole.HEADTEACHER, UserRole.DEPUTY_HEADTEACHER, UserRole.HOD];
 
 router.get("/", requireAuth, async (req, res, next) => {
   try {
