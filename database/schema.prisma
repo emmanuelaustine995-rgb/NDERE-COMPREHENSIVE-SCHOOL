@@ -126,6 +126,8 @@ model Student {
   firstName       String
   middleName      String?
   lastName        String
+  photoData       String?            @db.Text
+  photoConsentAt  DateTime?
   dateOfBirth     DateTime?
   gender          String?
   admissionDate   DateTime           @default(now())
