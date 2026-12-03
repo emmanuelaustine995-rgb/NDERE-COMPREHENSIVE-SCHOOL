@@ -333,6 +333,7 @@ function ReportsPage({token,user}) {
     {manager&&learner.report.status==="SUBMITTED"&&<><button className="secondary-action" disabled={busy} onClick={()=>action("class-review",learner.report.id,{classTeacherComment:comments[learner.id]||"",attendancePresent:Number(attendance[learner.id]?.present||0),attendanceAbsent:Number(attendance[learner.id]?.absent||0),...(cbcDetails[learner.id]||{})})}>Update review</button><button className="primary-action" disabled={busy} onClick={()=>action("approve",learner.report.id,{headteacherComment:headComments[learner.id]||""})}>Approve report</button></>}
     </>}
    </div>
+   <footer className="kicd-print-footer">© Kenya Institute of Curriculum Development (KICD), 2026</footer>
   </section>)}</>}
   <div className="privacy-card"><ShieldCheck size={19}/><div><strong>Report governance</strong><p>Subject teachers enter their own results. Appointed class teachers submit overall reviews. Only the headteacher or deputy can approve and release report forms.</p></div></div>
  </div>;
