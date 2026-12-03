@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://ndere-school-web.onrender.com/sitemap.xml
+Sitemap: https://nderecomprehensive.name.ng/sitemap.xml
