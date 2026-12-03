@@ -36,7 +36,7 @@ router.get("/class", reviewers, async (req, res, next) => {
     if (!stream || !year || !term) return res.status(404).json({ error: "Selected class, year or term was not found in this school." });
     if (!await classAccess(req, stream.id, year.id)) return res.status(403).json({ error: "You are not assigned to this class." });
     let visibleSubjectIds = null;
-    if (![UserRole.HEADTEACHER, UserRole.DEPUTY_HEADTEACHER].includes(req.user.role)) {
+    if (![UserRole.HEADTEACHER, UserRole.DEPUTY_HEADTEACHER, UserRole.HOD].includes(req.user.role)) {
       const profile = await prisma.teacherProfile.findUnique({ where: { userId: req.user.id } });
       const appointedClassTeacher = profile && await prisma.classTeacherAssignment.findFirst({ where: { teacherProfileId: profile.id, classStreamId: stream.id, academicYearId: year.id } });
       if (!appointedClassTeacher) {
