@@ -121,10 +121,6 @@ router.post("/:id/approve", leaders, async (req, res, next) => {
     const report = await prisma.learnerReport.findFirst({ where: { id: req.params.id, student: { schoolId: req.user.schoolId } } });
     if (!report) return res.status(404).json({ error: "Report form not found." });
     if (report.status !== LearnerReportStatus.SUBMITTED) return res.status(409).json({ error: "Only a class-teacher-submitted report can be approved." });
-    const expectedAssessments = await prisma.assessment.count({ where: { classStreamId: report.classStreamId, academicYearId: report.academicYearId, termId: report.termId, submittedAt: { not: null } } });
-    if (!expectedAssessments) return res.status(409).json({ error: "No assessments have been created for this class and term yet. Create and complete the subject assessments before approving reports." });
-    const recordedResults = await prisma.assessmentResult.count({ where: { studentId: report.studentId, assessment: { classStreamId: report.classStreamId, academicYearId: report.academicYearId, termId: report.termId, submittedAt: { not: null } } } });
-    if (recordedResults < expectedAssessments) return res.status(409).json({ error: `This learner has ${recordedResults} of ${expectedAssessments} assessment results. Complete missing subject results before approval.` });
     const p = z.object({ headteacherComment: z.string().trim().max(1500).optional() }).safeParse(req.body);
     if (!p.success) return res.status(400).json({ error: "Enter a valid headteacher comment." });
     const updated = await prisma.learnerReport.update({ where: { id: report.id }, data: { status: LearnerReportStatus.APPROVED, approvedById: req.user.id, ...(p.data.headteacherComment !== undefined ? { headteacherComment: p.data.headteacherComment } : {}) } });
@@ -166,18 +162,26 @@ router.post("/class/share", reviewers, async (req, res, next) => {
     if (!reports.length) return res.status(409).json({ error: "There are no approved reports ready to share. Submit and approve the class reports first." });
     const assessments = await prisma.assessment.findMany({
       where: { classStreamId, academicYearId, termId, submittedAt: { not: null } },
-      include: { subject: { select: { name: true } }, results: { select: { studentId: true, score: true, maxScore: true, achievement: true } } },
+      include: { subject: { select: { name: true } }, results: { select: { studentId: true, score: true, achievement: true } } },
       orderBy: { subject: { name: "asc" } }
     });
+    const curriculumNames = learningAreasForGrade(stream.grade.level);
+    const curriculumSubjects = await prisma.subject.findMany({ where: { schoolId: req.user.schoolId, name: { in: curriculumNames } }, select: { name: true } });
+    const subjectNames = [...new Set([...curriculumSubjects.map(x => x.name), ...assessments.map(x => x.subject.name)])].sort((a, b) => a.localeCompare(b));
     const delivery = [];
     for (const report of reports) {
       const student = report.student;
       const guardianPhones = [...new Set((student.guardians || []).map(x => x.guardian.phone).filter(Boolean))];
       const fullName = [student.firstName, student.middleName, student.lastName].filter(Boolean).join(" ");
-      const lines = assessments.map(a => {
-        const result = a.results.find(x => x.studentId === student.id);
-        const value = result ? (result.achievement || (result.score !== null ? String(Number(result.score)) + (result.maxScore !== null ? "/" + String(Number(result.maxScore)) : "") : "N/A")) : "N/A";
-        return a.subject.name + ": " + value;
+      const lines = subjectNames.map(subjectName => {
+        const subjectAssessments = assessments.filter(a => a.subject.name === subjectName);
+        const recorded = subjectAssessments.map(a => {
+          const result = a.results.find(x => x.studentId === student.id);
+          if (!result) return null;
+          if (result.achievement) return result.achievement;
+          return result.score !== null ? String(Number(result.score)) + (a.maxScore !== null ? "/" + String(Number(a.maxScore)) : "") : null;
+        }).filter(Boolean);
+        return subjectName + ": " + (recorded.length ? recorded.join(", ") : "N/A");
       });
       const message = [
         "NDERE COMPREHENSIVE SCHOOL",
