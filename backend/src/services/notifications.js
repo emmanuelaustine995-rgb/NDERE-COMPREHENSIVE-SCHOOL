@@ -86,7 +86,7 @@ export async function sendSchoolNotification(phone, message) {
       return await task.send();
     } catch (error) {
       const reason = String(error?.message || "provider error")
-        .replace(/(?:Bearer\\s+)[A-Za-z0-9._-]+/gi, "Bearer [redacted]")
+        .replace(/(?:Bearer\s+)[A-Za-z0-9._-]+/gi, "Bearer [redacted]")
         .slice(0, 220);
       console.error(`[notifications] ${task.channel} delivery failed: ${reason}`);
       return { channel: task.channel, ok: false, error: reason };
@@ -144,7 +144,7 @@ export async function sendSchoolSmsNotification(phone, message) {
     const payload = await postJson(url, token, body);
     return { channel: "sms", ok: true, messageId: payload?.messageId || payload?.message_id || null };
   } catch (error) {
-    const reason = String(error?.message || "SMS provider error").replace(/(?:Bearer\\s+)[A-Za-z0-9._-]+/gi, "Bearer [redacted]").slice(0, 220);
+    const reason = String(error?.message || "SMS provider error").replace(/(?:Bearer\s+)[A-Za-z0-9._-]+/gi, "Bearer [redacted]").slice(0, 220);
     console.error("[notifications] SMS delivery failed:", reason);
     return { channel: "sms", ok: false, error: reason };
   }
