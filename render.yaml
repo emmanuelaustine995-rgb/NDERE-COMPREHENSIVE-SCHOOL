@@ -66,7 +66,7 @@ services:
     autoDeployTrigger: commit
     envVars:
       - key: VITE_API_URL
-        value: https://ndere-school-api.onrender.com
+        value: https://ndere-school-api-ot7a.onrender.com
     routes:
       - type: rewrite
         source: /*
