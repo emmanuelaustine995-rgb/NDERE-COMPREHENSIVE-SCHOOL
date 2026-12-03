@@ -443,7 +443,7 @@ function AuditHistoryPage({token}) {
 
 function LearningHubPage({token,user}) {
  const [tab,setTab]=useState("Curriculum");
- const showAssessments=["HEADTEACHER","DEPUTY_HEADTEACHER","TEACHER","CLASS_TEACHER"].includes(user?.role);
+ const showAssessments=["HEADTEACHER","DEPUTY_HEADTEACHER","HOD","TEACHER","CLASS_TEACHER"].includes(user?.role);
  return <div className="module-page learning-hub"><div className="hub-tabs">{["Curriculum",...(showAssessments?["Assessments"]:[])].map(x=><button key={x} className={tab===x?"selected":""} onClick={()=>setTab(x)}>{x}</button>)}</div>
  {tab==="Curriculum"&&<AcademicsPage token={token}/>}
  {tab==="Assessments"&&showAssessments&&<AssessmentsPage token={token} user={user}/>}
