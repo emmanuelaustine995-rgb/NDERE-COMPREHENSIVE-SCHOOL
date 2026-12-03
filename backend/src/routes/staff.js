@@ -70,22 +70,24 @@ router.post("/", managers, async (req, res, next) => {
       await tx.auditLog.create({ data: { schoolId: req.user.schoolId, userId: req.user.id, action: "STAFF_ACCOUNT_INVITED", entityType: "User", entityId: user.id, details: { role: user.role } } });
       return user;
     });
-    try {
-      await sendBrevoEmail({
+    const deliveries = await Promise.allSettled([
+      sendBrevoEmail({
         to: data.email, name: displayName, subject: "Your NDERE school staff account",
         textContent: "Hello " + displayName + ". Your NDERE login username is " + username + ". Activate your account and create your password here: " + activationUrl + ". This link expires in 48 hours. If you did not expect this invitation, contact the school office.",
         htmlContent: "<p>Hello " + displayName.replace(/[&<>"]/g, "") + ",</p><p>Your NDERE school login username is:</p><p><strong>" + username + "</strong></p><p><a href=\"" + activationUrl + "\">Activate your staff account and create your password</a></p><p>This secure link expires in 48 hours and can only be used once.</p><p>If you did not expect this invitation, contact the school office.</p>"
-      });
-    } catch (emailError) {
-      await prisma.user.update({ where: { id: result.id }, data: { isActive: false } });
-      console.error("[staff] Brevo invitation failed; account remains inactive");
-      return res.status(502).json({ error: "Staff record was created but Brevo could not send the invitation email. Check the Brevo API key and verified sender in Render, then ask the school office to retry." });
-    }
-    let mobileDelivery = { skipped: true };
-    if (data.phone) mobileDelivery = await sendSchoolNotification(data.phone, message);
+      }),
+      data.phone ? sendSchoolNotification(data.phone, message) : Promise.resolve({ skipped: true, reason: "no_phone_number" })
+    ]);
+    const emailDelivery = deliveries[0].status === "fulfilled"
+      ? { ok: true, messageId: deliveries[0].value.messageId || null }
+      : { ok: false };
+    const mobileDelivery = deliveries[1].status === "fulfilled"
+      ? deliveries[1].value
+      : { ok: false };
+    if (!emailDelivery.ok) console.error("[staff] Brevo invitation email failed; account remains inactive");
     return res.status(201).json({
-      message: "Staff invitation created. The login username and secure activation link were sent by Brevo email and the configured SMS/WhatsApp channels.",
-      staff: result, delivery: { email: "accepted_by_brevo", mobile: mobileDelivery }
+      message: "Staff account created. Delivery results are shown for each configured channel; the account stays inactive until the staff member uses the one-time link and creates a password.",
+      staff: result, delivery: { email: emailDelivery, mobile: mobileDelivery }
     });
   } catch (error) {
     if (error.code === "P2002") return res.status(409).json({ error: "That email, phone number, username or staff number is already registered" });
