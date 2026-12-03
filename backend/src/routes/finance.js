@@ -92,7 +92,7 @@ router.post("/payments/:id/reverse",managers,async(req,res,next)=>{try{
  res.json({message:"Payment reversed. The original receipt remains in the audit history and is marked reversed.",payment:result});
  }catch(e){if(e.status)return res.status(e.status).json({error:e.message});next(e);}});
 router.get("/payments/:id/receipt",async(req,res,next)=>{try{
- if(![UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.BURSAR,UserRole.PARENT].includes(req.user.role))return res.status(403).json({error:"You are not authorised to view payment receipts"});
+ if(![UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.HOD,UserRole.BURSAR,UserRole.PARENT].includes(req.user.role))return res.status(403).json({error:"You are not authorised to view payment receipts"});
  const payment=await prisma.payment.findFirst({where:{id:req.params.id,status:{in:[PaymentStatus.CONFIRMED,PaymentStatus.REVERSED]},receiptNumber:{not:null},student:{schoolId:req.user.schoolId}},include:{student:{select:{id:true,schoolId:true,admissionNumber:true,firstName:true,middleName:true,lastName:true,school:{select:{name:true,county:true}},guardians:{select:{guardianId:true}}}},receivedBy:{select:{firstName:true,lastName:true}}}});
  if(!payment)return res.status(404).json({error:"Confirmed receipt not found"});
  if(req.user.role===UserRole.PARENT){
