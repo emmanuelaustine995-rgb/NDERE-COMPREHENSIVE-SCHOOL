@@ -1,5 +1,5 @@
 import { sendBrevoEmail } from "./email.js";
-const TALK_SASA_DEFAULT_URL = "https://bulksms.talksasa.com/api/v3/sms/send";
+const TALK_SASA_DEFAULT_URL = "https://bulksms.talksasa.com/api/sms/send";
 const FLARE_SEND_DEFAULT_URL = "https://api.flaresend.com/send-message";
 
 function normalizeKenyanPhone(value) {
@@ -43,12 +43,13 @@ export async function sendSchoolNotification(phone, message) {
   const smsUrl = process.env.TALKSASA_API_URL || TALK_SASA_DEFAULT_URL;
   const smsSender = process.env.TALKSASA_SENDER_ID;
   if (smsToken && smsSender) {
-    jobs.push(postJson(smsUrl, smsToken, {
-      message: String(message).slice(0, 4000),
-      recipient,
-      sender_id: smsSender,
-      type: "plain"
-    }).then(() => ({ channel: "sms", ok: true })));
+    const legacyTalkSasa = /\\/api\\/v3\\/sms\\/send(?:$|\\?)/i.test(smsUrl);
+    const smsBody = legacyTalkSasa
+      ? { message: String(message).slice(0, 4000), recipient, sender_id: smsSender, type: "plain" }
+      : { message: String(message).slice(0, 4000), to: recipient, sender_id: smsSender };
+    jobs.push(postJson(smsUrl, smsToken, smsBody).then(payload => ({
+      channel: "sms", ok: true, messageId: payload?.messageId || payload?.message_id || null
+    })));
   }
 
   const whatsappToken = process.env.FLARESEND_API_KEY;
