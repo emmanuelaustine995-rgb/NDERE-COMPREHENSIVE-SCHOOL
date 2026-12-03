@@ -23,9 +23,31 @@ services:
       - key: PORT
         value: "4000"
       - key: FRONTEND_ORIGIN
-        value: https://ndere-school-web.onrender.com
+        value: https://nderecomprehensive.name.ng,https://www.nderecomprehensive.name.ng,https://ndere-school-web.onrender.com
       - key: FRONTEND_URL
-        value: https://ndere-school-web.onrender.com
+        value: https://nderecomprehensive.name.ng
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_SENDER_EMAIL
+        sync: false
+      - key: BREVO_SENDER_NAME
+        value: NDERE COMPREHENSIVE SCHOOL
+      - key: BREVO_API_URL
+        value: https://api.brevo.com/v3
+      - key: BREVO_SEND_URL
+        sync: false
+      - key: TALKSASA_API_KEY
+        sync: false
+      - key: TALKSASA_API_URL
+        value: https://bulksms.talksasa.com/api/sms/send
+      - key: TALKSASA_SENDER_ID
+        sync: false
+      - key: FLARESEND_API_KEY
+        sync: false
+      - key: FLARESEND_BASE_URL
+        value: https://api.flaresend.com
+      - key: FLARESEND_SEND_URL
+        sync: false
       - key: DATABASE_URL
         fromDatabase:
           name: ndere-school-db
