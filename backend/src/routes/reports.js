@@ -6,11 +6,11 @@ import { requireAuth, allowRoles } from "../middleware/auth.js";
 const router = Router();
 const prisma = new PrismaClient();
 const leaders = allowRoles(UserRole.HEADTEACHER, UserRole.DEPUTY_HEADTEACHER);
-const reviewers = allowRoles(UserRole.HEADTEACHER, UserRole.DEPUTY_HEADTEACHER, UserRole.CLASS_TEACHER, UserRole.TEACHER);
+const reviewers = allowRoles(UserRole.HEADTEACHER, UserRole.DEPUTY_HEADTEACHER, UserRole.HOD, UserRole.CLASS_TEACHER, UserRole.TEACHER);
 router.use(requireAuth);
 
 async function classAccess(req, classStreamId, academicYearId) {
-  if ([UserRole.HEADTEACHER, UserRole.DEPUTY_HEADTEACHER].includes(req.user.role)) return true;
+  if ([UserRole.HEADTEACHER, UserRole.DEPUTY_HEADTEACHER, UserRole.HOD].includes(req.user.role)) return true;
   const profile = await prisma.teacherProfile.findUnique({ where: { userId: req.user.id } });
   if (!profile) return false;
   const [classTeacher, subjectTeacher] = await Promise.all([
@@ -20,7 +20,7 @@ async function classAccess(req, classStreamId, academicYearId) {
   return Boolean(classTeacher || subjectTeacher);
 }
 async function isClassTeacher(req, classStreamId, academicYearId) {
-  if ([UserRole.HEADTEACHER, UserRole.DEPUTY_HEADTEACHER].includes(req.user.role)) return true;
+  if ([UserRole.HEADTEACHER, UserRole.DEPUTY_HEADTEACHER, UserRole.HOD].includes(req.user.role)) return true;
   const profile = await prisma.teacherProfile.findUnique({ where: { userId: req.user.id } });
   if (!profile) return false;
   return Boolean(await prisma.classTeacherAssignment.findFirst({ where: { teacherProfileId: profile.id, classStreamId, academicYearId } }));
