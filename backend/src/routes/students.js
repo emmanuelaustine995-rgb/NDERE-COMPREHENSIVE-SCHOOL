@@ -8,15 +8,18 @@ const canManage=allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,User
 const canViewDirectory=allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.HOD,UserRole.BURSAR,UserRole.CLASS_TEACHER,UserRole.TEACHER);
 const schema=z.object({
  firstName:z.string().trim().min(1).max(80),
+ middleName:z.string().trim().max(80).optional().nullable(),
  lastName:z.string().trim().min(1).max(80),
  classStreamId:z.string().min(1),
+ photoData:z.string().max(180000).optional().nullable().refine(v=>!v||/^data:image\/(jpeg|png|webp);base64,/.test(v),"Upload a JPG, PNG or WebP learner photo"),
+ photoConsent:z.boolean().optional(),
  guardian:z.object({
   firstName:z.string().trim().min(1).max(80),
   lastName:z.string().trim().min(1).max(80),
   phone:z.string().trim().min(7).max(25),
   relationship:z.string().trim().max(40).optional()
- }).optional()
-});
+ })
+}).superRefine((value,ctx)=>{if(value.photoData&&!value.photoConsent)ctx.addIssue({code:z.ZodIssueCode.custom,path:["photoConsent"],message:"Guardian permission is required before storing a learner photograph"});});
 router.use(requireAuth);
 router.get("/admission-classes",allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.HOD,UserRole.CLASS_TEACHER),async(req,res,next)=>{try{
  await ensureSchoolSetup(prisma,req.user.schoolId);
@@ -43,7 +46,7 @@ router.get("/",canViewDirectory,async(req,res,next)=>{try{
   const classIds=[...new Set([...assignments,...classTeacherAssignments].map(x=>x.classStreamId))].filter(id=>!classStreamId||id===classStreamId);
   where.enrollments={some:{status:"ACTIVE",academicYearId:year?.id||"__none__",classStreamId:{in:classIds}}};
  }
- const [students,total]=await Promise.all([prisma.student.findMany({where,orderBy:[{lastName:"asc"},{firstName:"asc"}],skip:(page-1)*pageSize,take:pageSize,select:{id:true,admissionNumber:true,firstName:true,middleName:true,lastName:true,admissionDate:true,isActive:true,guardians:{select:{isPrimary:true,guardian:{select:{id:true,firstName:true,lastName:true,phone:true,email:true,relationship:true,user:{select:{id:true}}}}}},enrollments:{where:{status:"ACTIVE"},take:1,select:{classStream:{select:{id:true,name:true,grade:{select:{name:true,level:true}}}}}}}}),prisma.student.count({where})]);
+ const [students,total]=await Promise.all([prisma.student.findMany({where,orderBy:[{lastName:"asc"},{firstName:"asc"}],skip:(page-1)*pageSize,take:pageSize,select:{id:true,admissionNumber:true,firstName:true,middleName:true,lastName:true,admissionDate:true,isActive:true,photoData:true,guardians:{select:{isPrimary:true,guardian:{select:{id:true,firstName:true,lastName:true,phone:true,email:true,relationship:true,user:{select:{id:true}}}}}},enrollments:{where:{status:"ACTIVE"},take:1,select:{classStream:{select:{id:true,name:true,grade:{select:{name:true,level:true}}}}}}}}),prisma.student.count({where})]);
  res.json({students,pagination:{page,pageSize,total,pages:Math.ceil(total/pageSize)}});
  }catch(e){next(e);}});
 
@@ -65,7 +68,7 @@ router.patch("/guardians/:id",allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HE
  }catch(e){if(e.code==="P2002")return res.status(409).json({error:"That email address or phone number is already registered"});next(e);}});
 router.post("/",canManage,async(req,res,next)=>{try{
  const p=schema.safeParse(req.body);
- if(!p.success)return res.status(400).json({error:"Enter the learner's first name, last name and class."});
+ if(!p.success)return res.status(400).json({error:p.error.issues[0]?.message||"Enter learner, guardian and class details."});
  const d=p.data;
  const setup=await ensureSchoolSetup(prisma,req.user.schoolId);
  const stream=await prisma.classStream.findFirst({
@@ -93,7 +96,7 @@ router.post("/",canManage,async(req,res,next)=>{try{
    admissionNumber=`ND-${year}-${String(sequence.lastNumber).padStart(5,"0")}`;
   }
   const created=await tx.student.create({data:{
-   schoolId:req.user.schoolId,admissionNumber,firstName:d.firstName,lastName:d.lastName
+   schoolId:req.user.schoolId,admissionNumber,firstName:d.firstName,middleName:d.middleName||null,lastName:d.lastName,photoData:d.photoData||null,photoConsentAt:d.photoData?new Date():null
   }});
   await tx.enrollment.create({data:{
    studentId:created.id,classStreamId:stream.id,academicYearId:setup.year.id
@@ -111,7 +114,7 @@ router.post("/",canManage,async(req,res,next)=>{try{
    details:{classStreamId:stream.id,academicYearId:setup.year.id,admissionNumber}
   }});
   return tx.student.findUnique({where:{id:created.id},select:{
-   id:true,admissionNumber:true,firstName:true,lastName:true,admissionDate:true
+   id:true,admissionNumber:true,firstName:true,middleName:true,lastName:true,admissionDate:true
   }});
  });
  res.status(201).json({message:"Learner registered and enrolled successfully",student});
