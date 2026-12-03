@@ -10,16 +10,18 @@ const nav = [
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:4000";
 
 function SignIn({ onSignedIn }) {
- const [email,setEmail]=useState(""); const [password,setPassword]=useState(""); const [confirmPassword,setConfirmPassword]=useState("");
- const [inviteToken]=useState(()=>new URLSearchParams(window.location.hash.slice(1)).get("guardianInvite")||"");
+ const [identifier,setIdentifier]=useState(""); const [password,setPassword]=useState(""); const [confirmPassword,setConfirmPassword]=useState("");
+ const [guardianInviteToken]=useState(()=>new URLSearchParams(window.location.hash.slice(1)).get("guardianInvite")||"");
+ const [staffInviteToken]=useState(()=>new URLSearchParams(window.location.hash.slice(1)).get("staffInvite")||"");
+ const inviteToken=guardianInviteToken||staffInviteToken;
  const [busy,setBusy]=useState(false); const [error,setError]=useState(""); const [notice,setNotice]=useState(""); const [setupMode,setSetupMode]=useState(false);
  const [setup,setSetup]=useState({secret:"",schoolName:"NDERE COMPREHENSIVE SCHOOL",county:"",firstName:"",lastName:"",email:"",phone:"",password:"",confirmPassword:""});
  async function submit(e){
   e.preventDefault(); setBusy(true); setError("");setNotice("");
   try {
    if(inviteToken&&password!==confirmPassword)throw new Error("The passwords do not match");
-   const endpoint=inviteToken?"/api/auth/guardian-invitations/accept":"/api/auth/login";
-   const payload=inviteToken?{token:inviteToken,password}:{email,password};
+   const endpoint=guardianInviteToken?"/api/auth/guardian-invitations/accept":staffInviteToken?"/api/auth/staff-invitations/accept":"/api/auth/login";
+   const payload=inviteToken?{token:inviteToken,password}:{identifier,password};
    const response=await fetch(`${API_BASE}${endpoint}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
    const data=await response.json();
    if(!response.ok) throw new Error(data.error||"Unable to sign in");
@@ -33,15 +35,16 @@ function SignIn({ onSignedIn }) {
    if(setup.password!==setup.confirmPassword)throw new Error("The administrator passwords do not match");
    const response=await fetch(`${API_BASE}/api/auth/bootstrap`,{method:"POST",headers:{"Content-Type":"application/json","x-bootstrap-secret":setup.secret},body:JSON.stringify({schoolName:setup.schoolName,county:setup.county||undefined,firstName:setup.firstName,lastName:setup.lastName,email:setup.email,phone:setup.phone||undefined,password:setup.password})});
    const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not create the initial administrator");
-   setSetupMode(false);setEmail(setup.email);setPassword("");setNotice("School administrator created successfully. Sign in with the email and password you just created.");
+   setSetupMode(false);setIdentifier(setup.email);setPassword("");setNotice("School administrator created successfully. Sign in with the email and password you just created.");
   }catch(err){setError(err.message==="Failed to fetch"?"Could not reach the school server. Please try again shortly.":err.message);}
   finally{setBusy(false);}
  }
+ const activation=Boolean(inviteToken);
  return <div className="auth-screen"><form className="auth-card" onSubmit={setupMode?bootstrap:submit}>
   <div className="auth-brand"><img className="kicd-login-logo" src="https://orangebook.kec.ac.ke/themes/claro_sub/img/logo.png" alt="Kenya Institute of Curriculum Development (KICD) logo" /><div className="auth-school-brand"><strong>NDERE</strong><span>COMPREHENSIVE SCHOOL</span></div></div>
-  <p className="eyebrow">{inviteToken?"GUARDIAN ACCOUNT ACTIVATION":setupMode?"FIRST-TIME SCHOOL SETUP":"SECURE SCHOOL WORKSPACE"}</p>
-  <h1>{inviteToken?"Activate your family portal":setupMode?"Create school administrator":"Welcome back"}</h1>
-  <p className="auth-muted">{inviteToken?"Create a private password to access your linked learner records.":setupMode?"Create the first authorised school administrator. This one-time setup requires the private bootstrap secret configured by the school owner.":"Sign in with your authorised school account."}</p>
+  <p className="eyebrow">{staffInviteToken?"STAFF ACCOUNT ACTIVATION":guardianInviteToken?"GUARDIAN ACCOUNT ACTIVATION":setupMode?"FIRST-TIME SCHOOL SETUP":"SECURE SCHOOL WORKSPACE"}</p>
+  <h1>{staffInviteToken?"Activate your staff account":guardianInviteToken?"Activate your family portal":setupMode?"Create school administrator":"Welcome back"}</h1>
+  <p className="auth-muted">{staffInviteToken?"Create your private password to activate your school staff account.":guardianInviteToken?"Create a private password to access your linked learner records.":setupMode?"Create the first authorised school administrator. This one-time setup requires the private bootstrap secret configured by the school owner.":"Sign in with your NDERE username or registered email address."}</p>
   {setupMode?<>
    <label>School name *</label><input required maxLength={160} value={setup.schoolName} onChange={e=>setSetup({...setup,schoolName:e.target.value})}/>
    <label>County</label><input maxLength={100} value={setup.county} onChange={e=>setSetup({...setup,county:e.target.value})} placeholder="e.g. Kiambu"/>
@@ -52,18 +55,17 @@ function SignIn({ onSignedIn }) {
    <label>Administrator password * (at least 12 characters)</label><input type="password" required minLength={12} maxLength={128} autoComplete="new-password" value={setup.password} onChange={e=>setSetup({...setup,password:e.target.value})}/>
    <label>Confirm administrator password *</label><input type="password" required minLength={12} maxLength={128} autoComplete="new-password" value={setup.confirmPassword} onChange={e=>setSetup({...setup,confirmPassword:e.target.value})}/>
   </>:<>
-   {!inviteToken&&<><label>Email address</label><input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@school.org"/></>}
-   <label>{inviteToken?"Create password":"Password"}</label><input type="password" autoComplete={inviteToken?"new-password":"current-password"} required minLength={inviteToken?12:1} value={password} onChange={e=>setPassword(e.target.value)} placeholder={inviteToken?"At least 12 characters":"Enter your password"}/>
-   {inviteToken&&<><label>Confirm password</label><input type="password" autoComplete="new-password" required minLength={12} value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} placeholder="Enter the same password again"/></>}
+   {!activation&&<><label>School username or email</label><input type="text" autoComplete="username" required value={identifier} onChange={e=>setIdentifier(e.target.value)} placeholder="janedoe@ndere.co.ke"/></>}
+   <label>{activation?"Create password":"Password"}</label><input type="password" autoComplete={activation?"new-password":"current-password"} required minLength={activation?12:1} value={password} onChange={e=>setPassword(e.target.value)} placeholder={activation?"At least 12 characters":"Enter your password"}/>
+   {activation&&<><label>Confirm password</label><input type="password" autoComplete="new-password" required minLength={12} value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} placeholder="Enter the same password again"/></>}
   </>}
   {error&&<div className="auth-error" role="alert">{error}</div>}{notice&&<div className="module-success" role="status">{notice}</div>}
-  <button className="auth-submit" disabled={busy}>{busy?"Please wait…":setupMode?"Create administrator":inviteToken?"Activate guardian account":"Sign in securely"}</button>
-  {!inviteToken&&<button type="button" className="secondary-action" disabled={busy} onClick={()=>{setError("");setNotice("");setSetupMode(!setupMode);}}>{setupMode?"Back to sign in":"First-time school setup"}</button>}
-  <p className="auth-foot"><ShieldCheck size={15}/> {setupMode?"One-time setup. Only the first administrator can be created this way.":"Access is restricted to authorised school users."}</p>
+  <button className="auth-submit" disabled={busy}>{busy?"Please wait…":setupMode?"Create administrator":staffInviteToken?"Activate staff account":guardianInviteToken?"Activate guardian account":"Sign in securely"}</button>
+  {!activation&&<button type="button" className="secondary-action" disabled={busy} onClick={()=>{setError("");setNotice("");setSetupMode(!setupMode);}}>{setupMode?"Back to sign in":"First-time school setup"}</button>}
+  <p className="auth-foot"><ShieldCheck size={15}/> {setupMode?"One-time setup. Only the first administrator can be created.":"Access is restricted to authorised school users."}</p>
    <p className="kicd-powered">Powered by Kenya Institute of Curriculum Development @2026</p>
  </form></div>;
 }
-
 function StudentsPage({token,user}) {
  const [students,setStudents]=useState([]),[grades,setGrades]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[search,setSearch]=useState(""),[showForm,setShowForm]=useState(false),[saving,setSaving]=useState(false),[notice,setNotice]=useState(""),[selectedClassId,setSelectedClassId]=useState("");
  const [guardianEnabled,setGuardianEnabled]=useState(false);
@@ -203,10 +205,10 @@ function AssessmentsPage({token,user}) {
 
 function StaffPage({token,user}) {
  const [staff,setStaff]=useState([]),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
- const [error,setError]=useState(""),[notice,setNotice]=useState(""),[temporaryPassword,setTemporaryPassword]=useState("");
+ const [error,setError]=useState(""),[notice,setNotice]=useState("");
  const [showForm,setShowForm]=useState(false),[search,setSearch]=useState("");
  const [form,setForm]=useState({firstName:"",lastName:"",email:"",phone:"",staffNumber:"",qualification:"",role:"TEACHER"});
- const canManage=["HEADTEACHER","DEPUTY_HEADTEACHER"].includes(user?.role);
+ const canManage=user?.role==="HEADTEACHER";
  async function load(){
   setLoading(true);setError("");
   try{const r=await fetch(`${API_BASE}/api/staff`,{headers:{Authorization:`Bearer ${token}`}});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not load staff register");setStaff(d.staff||[]);}
@@ -214,25 +216,23 @@ function StaffPage({token,user}) {
  }
  useEffect(()=>{load();},[]);
  async function save(e){
-  e.preventDefault();setBusy(true);setError("");setNotice("");setTemporaryPassword("");
-  try{const r=await fetch(`${API_BASE}/api/staff`,{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`},body:JSON.stringify({...form,phone:form.phone||undefined,staffNumber:form.staffNumber||undefined,qualification:form.qualification||undefined})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not create staff account");setNotice(d.message);setTemporaryPassword(d.temporaryPassword);setForm({firstName:"",lastName:"",email:"",phone:"",staffNumber:"",qualification:"",role:"TEACHER"});setShowForm(false);await load();}
+  e.preventDefault();setBusy(true);setError("");setNotice("");
+  try{const r=await fetch(`${API_BASE}/api/staff`,{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`},body:JSON.stringify({...form,phone:form.phone||undefined,staffNumber:form.staffNumber||undefined,qualification:form.qualification||undefined})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not create staff account");setNotice(d.message+" Login username: "+d.staff.username+". The staff member must activate the account within 48 hours.");setForm({firstName:"",lastName:"",email:"",phone:"",staffNumber:"",qualification:"",role:"TEACHER"});setShowForm(false);await load();}
   catch(e){setError(e.message);}finally{setBusy(false);}
  }
- const visible=staff.filter(s=>`${s.firstName} ${s.lastName} ${s.email||""} ${s.teacherProfile?.staffNumber||""}`.toLowerCase().includes(search.toLowerCase()));
+ const visible=staff.filter(s=>`${s.firstName} ${s.lastName} ${s.email||""} ${s.username||""} ${s.teacherProfile?.staffNumber||""}`.toLowerCase().includes(search.toLowerCase()));
  return <div className="module-page">
-  <div className="module-title-row"><div><p className="eyebrow">SCHOOL HUMAN RESOURCES</p><h1>Teachers & staff</h1><p className="muted">Manage authorised school staff accounts and professional records.</p></div>{canManage&&<button className="primary-action" onClick={()=>setShowForm(!showForm)}><UserRound size={16}/>{showForm?"Close form":"Register staff member"}</button>}</div>
+  <div className="module-title-row"><div><p className="eyebrow">SCHOOL HUMAN RESOURCES</p><h1>Teachers & staff</h1><p className="muted">Headteacher invitations are delivered to each staff member by email, SMS and WhatsApp when those channels are configured.</p></div>{canManage&&<button className="primary-action" onClick={()=>setShowForm(!showForm)}><UserRound size={16}/>{showForm?"Close form":"Invite staff member"}</button>}</div>
   {notice&&<div className="module-success">{notice}</div>}{error&&<div className="module-error">{error}</div>}
-  {temporaryPassword&&<section className="temporary-password"><strong>Temporary sign-in password — show this privately once</strong><code>{temporaryPassword}</code><p>The staff member should sign in and immediately change this password. Do not send it in a public group or store it in school records.</p></section>}
-  {showForm&&canManage&&<form className="module-form" onSubmit={save}><div className="panel-heading"><div><h2>New staff account</h2><p>A unique temporary password will be generated and displayed once after saving.</p></div></div>
-   <div className="form-grid"><label>First name *<input required maxLength="80" value={form.firstName} onChange={e=>setForm({...form,firstName:e.target.value})}/></label><label>Last name *<input required maxLength="80" value={form.lastName} onChange={e=>setForm({...form,lastName:e.target.value})}/></label><label>Official email *<input type="email" required value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></label><label>Phone number<input type="tel" value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})}/></label><label>Staff / TSC number<input maxLength="40" value={form.staffNumber} onChange={e=>setForm({...form,staffNumber:e.target.value})}/></label><label>Highest qualification<input maxLength="160" value={form.qualification} onChange={e=>setForm({...form,qualification:e.target.value})}/></label><label>School role *<select value={form.role} onChange={e=>setForm({...form,role:e.target.value})}><option value="TEACHER">Teacher</option><option value="CLASS_TEACHER">Class teacher</option><option value="DEPUTY_HEADTEACHER">Deputy headteacher</option><option value="HOD">Head of department</option><option value="BURSAR">Bursar</option><option value="LIBRARIAN">Librarian</option><option value="STOREKEEPER">Storekeeper</option></select></label></div>
-   <div className="form-actions"><button type="button" className="secondary-action" onClick={()=>setShowForm(false)}>Cancel</button><button className="primary-action" disabled={busy}>{busy?"Creating account…":"Create staff account"}</button></div>
+  {showForm&&canManage&&<form className="module-form" onSubmit={save}><div className="panel-heading"><div><h2>Invite new staff member</h2><p>Enter the staff member's real email and phone. The system creates a unique @ndere.co.ke login username and sends a one-time activation link.</p></div></div>
+   <div className="form-grid"><label>First name *<input required maxLength="80" value={form.firstName} onChange={e=>setForm({...form,firstName:e.target.value})}/></label><label>Last name *<input required maxLength="80" value={form.lastName} onChange={e=>setForm({...form,lastName:e.target.value})}/></label><label>Actual email address *<input type="email" required value={form.email} onChange={e=>setForm({...form,email:e.target.value})} placeholder="staffmember@gmail.com"/></label><label>Mobile number<input type="tel" value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})} placeholder="+2547…"/></label><label>Staff / TSC number<input maxLength="40" value={form.staffNumber} onChange={e=>setForm({...form,staffNumber:e.target.value})}/></label><label>Highest qualification<input maxLength="160" value={form.qualification} onChange={e=>setForm({...form,qualification:e.target.value})}/></label><label>School role *<select value={form.role} onChange={e=>setForm({...form,role:e.target.value})}><option value="TEACHER">Teacher</option><option value="CLASS_TEACHER">Class teacher</option><option value="DEPUTY_HEADTEACHER">Deputy headteacher</option><option value="HOD">Head of department</option><option value="BURSAR">Bursar</option><option value="LIBRARIAN">Librarian</option><option value="STOREKEEPER">Storekeeper</option></select></label></div>
+   <div className="form-actions"><button type="button" className="secondary-action" onClick={()=>setShowForm(false)}>Cancel</button><button className="primary-action" disabled={busy}>{busy?"Sending invitations…":"Create account & send invitations"}</button></div>
   </form>}
-  <section className="panel learners-panel"><div className="learners-toolbar"><div><h2>Staff register</h2><p>{staff.length} authorised staff accounts</p></div><div className="learner-search"><Search size={16}/><input placeholder="Search staff name, email or number" value={search} onChange={e=>setSearch(e.target.value)}/></div></div>
-   {loading?<p className="empty-state">Loading staff register…</p>:visible.length===0?<p className="empty-state">No staff records found.</p>:<div className="table-scroll"><table className="learner-table"><thead><tr><th>Staff member</th><th>Staff no.</th><th>Role</th><th>Email</th><th>Phone</th><th>Status</th></tr></thead><tbody>{visible.map(s=><tr key={s.id}><td><strong>{s.firstName} {s.lastName}</strong></td><td>{s.teacherProfile?.staffNumber||"—"}</td><td>{s.role.replaceAll("_"," ")}</td><td>{s.email||"—"}</td><td>{s.phone||"—"}</td><td><span className="status-pill">{s.isActive?"Active":"Inactive"}</span></td></tr>)}</tbody></table></div>}
+  <section className="panel learners-panel"><div className="learners-toolbar"><div><h2>Staff register</h2><p>{staff.length} staff records</p></div><div className="learner-search"><Search size={16}/><input placeholder="Search staff name, username, email or number" value={search} onChange={e=>setSearch(e.target.value)}/></div></div>
+   {loading?<p className="empty-state">Loading staff register…</p>:visible.length===0?<p className="empty-state">No staff records found.</p>:<div className="table-scroll"><table className="learner-table"><thead><tr><th>Staff member</th><th>Login username</th><th>Role</th><th>Actual email</th><th>Phone</th><th>Account status</th></tr></thead><tbody>{visible.map(s=><tr key={s.id}><td><strong>{s.firstName} {s.lastName}</strong></td><td><strong>{s.username||"—"}</strong></td><td>{s.role.replaceAll("_"," ")}</td><td>{s.email||"—"}</td><td>{s.phone||"—"}</td><td><span className={s.isActive?"status-pill":"pending"}>{s.isActive?"Active":"Awaiting activation"}</span></td></tr>)}</tbody></table></div>}
   </section>
  </div>;
 }
-
 
 function FinancePage({token,user}) {
  const [data,setData]=useState({summary:{learners:0,billed:0,collected:0,outstanding:0},accounts:[],payments:[]});
