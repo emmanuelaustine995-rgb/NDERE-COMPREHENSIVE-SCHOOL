@@ -17,6 +17,7 @@ import noticeRoutes from "./routes/notices.js";
 import auditRoutes from "./routes/audit.js";
 import teachingRoutes from "./routes/teaching.js";
 import reportRoutes from "./routes/reports.js";
+import studentLeaderRoutes from "./routes/student-leaders.js";
 
 const app = express();
 // Render terminates TLS at its proxy; trust its single forwarding hop for rate-limit IPs.
@@ -61,6 +62,7 @@ app.use("/api/notices", noticeRoutes);
 app.use("/api/audit", auditRoutes);
 app.use("/api/teaching", teachingRoutes);
 app.use("/api/reports", reportRoutes);
+app.use("/api/student-leaders", studentLeaderRoutes);
 app.use((err, _req, res, _next) => {
   console.error("API error:", err?.message || "Unknown error");
   if (err?.message === "Origin not allowed by CORS") return res.status(403).json({ error: "Request origin is not allowed" });
