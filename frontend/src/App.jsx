@@ -7,7 +7,7 @@ const nav = [
   ["Teaching",UserRound],["Student Leaders",Crown],["Notice",Bell],["Reports",BarChart3],["My Class",Users],["My Children",Users]
 ];
 
-const API_BASE = import.meta.env.VITE_API_URL || "https://ndere-school-api.onrender.com";
+const API_BASE = import.meta.env.VITE_API_URL || "https://ndere-school-api-ot7a.onrender.com";
 
 function SignIn({ onSignedIn }) {
  const [identifier,setIdentifier]=useState(""); const [password,setPassword]=useState(""); const [confirmPassword,setConfirmPassword]=useState("");
