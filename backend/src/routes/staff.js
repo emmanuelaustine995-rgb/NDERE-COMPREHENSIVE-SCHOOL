@@ -40,11 +40,107 @@ router.get("/", managers, async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+
+function mayManageTarget(actorRole, targetRole) {
+  if ([UserRole.HEADTEACHER, UserRole.DEPUTY_HEADTEACHER].includes(actorRole)) return staffRoles.includes(targetRole);
+  return actorRole === UserRole.HOD && [UserRole.TEACHER, UserRole.CLASS_TEACHER].includes(targetRole);
+}
+
+router.post("/:id/password-reset", managers, async (req, res, next) => {
+  try {
+    const target = await prisma.user.findFirst({
+      where: { id: req.params.id, schoolId: req.user.schoolId, role: { in: staffRoles } },
+      select: { id: true, schoolId: true, firstName: true, lastName: true, email: true, phone: true, role: true, isActive: true }
+    });
+    if (!target || !mayManageTarget(req.user.role, target.role)) return res.status(404).json({ error: "Staff account not found or you do not have permission to manage it." });
+    if (!target.isActive) return res.status(409).json({ error: "This account has not been activated. Resend its activation invitation instead." });
+    if (!target.email && !target.phone) return res.status(400).json({ error: "This staff account has no registered email address or phone number." });
+
+    const rawToken = randomBytes(32).toString("base64url");
+    const tokenHash = createHash("sha256").update(rawToken).digest("hex");
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + 30 * 60 * 1000);
+    await prisma.$transaction(async tx => {
+      await tx.passwordResetToken.updateMany({ where: { userId: target.id, usedAt: null }, data: { usedAt: now } });
+      await tx.passwordResetToken.create({ data: { userId: target.id, tokenHash, expiresAt } });
+      await tx.auditLog.create({ data: { schoolId: target.schoolId, userId: req.user.id, action: "ADMIN_PASSWORD_RESET_INITIATED", entityType: "User", entityId: target.id, details: { targetRole: target.role } } });
+    });
+    const baseUrl = (process.env.FRONTEND_URL || "https://nderecomprehensive.name.ng").replace(/\/$/, "");
+    const resetUrl = baseUrl + "/#resetPassword=" + encodeURIComponent(rawToken);
+    const fullName = target.firstName + " " + target.lastName;
+    const message = "NDERE COMPREHENSIVE SCHOOL password recovery. Hello " + fullName + ". A school administrator has initiated a password reset for your account. Create a new password using this private link within 30 minutes: " + resetUrl + ". If you did not expect this, contact the school office.";
+    const deliveries = await Promise.allSettled([
+      target.email ? sendBrevoEmail({
+        to: target.email, name: fullName, subject: "NDERE school portal password reset",
+        textContent: message,
+        htmlContent: "<p>Hello " + fullName.replace(/[&<>"]/g, "") + ",</p><p>A school administrator has initiated a password reset for your account.</p><p><a href=\"" + resetUrl + "\">Create a new password</a></p><p>This private link expires in 30 minutes and can only be used once. If you did not expect this, contact the school office.</p>"
+      }) : Promise.resolve({ skipped: true }),
+      target.phone ? sendSchoolNotification(target.phone, message) : Promise.resolve({ skipped: true })
+    ]);
+    const email = deliveries[0].status === "fulfilled" && !deliveries[0].value?.skipped
+      ? { ok: true } : { ok: false };
+    const mobileValue = deliveries[1].status === "fulfilled" ? deliveries[1].value : null;
+    const mobile = mobileValue?.results
+      ? { ok: mobileValue.results.some(item => item.ok), results: mobileValue.results }
+      : { ok: false, skipped: true };
+    if (!email.ok && !mobile.ok) {
+      await prisma.passwordResetToken.updateMany({ where: { userId: target.id, tokenHash, usedAt: null }, data: { usedAt: new Date() } });
+      return res.status(502).json({ error: "The recovery link could not be delivered. Check the staff contact details and messaging configuration, then try again." });
+    }
+    return res.json({ message: "A one-time password recovery link was sent to the staff member. The administrator cannot view or choose their new password.", delivery: { email, mobile }, expiresAt });
+  } catch (error) { next(error); }
+});
+
+router.post("/:id/resend-invitation", managers, async (req, res, next) => {
+  try {
+    const target = await prisma.user.findFirst({
+      where: { id: req.params.id, schoolId: req.user.schoolId, role: { in: staffRoles } },
+      select: { id: true, schoolId: true, firstName: true, lastName: true, email: true, phone: true, username: true, role: true, isActive: true }
+    });
+    if (!target || !mayManageTarget(req.user.role, target.role)) return res.status(404).json({ error: "Staff account not found or you do not have permission to manage it." });
+    if (target.isActive) return res.status(409).json({ error: "This account is already active. Use password reset instead." });
+    if (!target.email && !target.phone) return res.status(400).json({ error: "This staff account has no registered email address or phone number." });
+
+    const rawToken = randomBytes(32).toString("base64url");
+    const tokenHash = createHash("sha256").update(rawToken).digest("hex");
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + 48 * 60 * 60 * 1000);
+    await prisma.$transaction(async tx => {
+      await tx.staffActivationToken.updateMany({ where: { userId: target.id, usedAt: null }, data: { usedAt: now } });
+      await tx.staffActivationToken.create({ data: { userId: target.id, tokenHash, expiresAt } });
+      await tx.auditLog.create({ data: { schoolId: target.schoolId, userId: req.user.id, action: "STAFF_ACTIVATION_INVITATION_RESENT", entityType: "User", entityId: target.id, details: { targetRole: target.role } } });
+    });
+    const baseUrl = (process.env.FRONTEND_URL || "https://nderecomprehensive.name.ng").split(",")[0].trim().replace(/\/$/, "");
+    const activationUrl = baseUrl + "/#staffInvite=" + encodeURIComponent(rawToken);
+    const fullName = target.firstName + " " + target.lastName;
+    const message = "NDERE COMPREHENSIVE SCHOOL staff invitation. Hello " + fullName + ". Your login username is " + target.username + ". Activate your account and create your password using this private link within 48 hours: " + activationUrl;
+    const deliveries = await Promise.allSettled([
+      target.email ? sendBrevoEmail({
+        to: target.email, name: fullName, subject: "Your NDERE school staff account invitation",
+        textContent: message,
+        htmlContent: "<p>Hello " + fullName.replace(/[&<>"]/g, "") + ",</p><p>Your NDERE login username is <strong>" + target.username + "</strong>.</p><p><a href=\"" + activationUrl + "\">Activate your staff account and create your password</a></p><p>This private link expires in 48 hours and can only be used once.</p>"
+      }) : Promise.resolve({ skipped: true }),
+      target.phone ? sendSchoolNotification(target.phone, message) : Promise.resolve({ skipped: true })
+    ]);
+    const email = deliveries[0].status === "fulfilled" && !deliveries[0].value?.skipped ? { ok: true } : { ok: false };
+    const mobileValue = deliveries[1].status === "fulfilled" ? deliveries[1].value : null;
+    const mobile = mobileValue?.results
+      ? { ok: mobileValue.results.some(item => item.ok), results: mobileValue.results }
+      : { ok: false, skipped: true };
+    if (!email.ok && !mobile.ok) {
+      await prisma.staffActivationToken.updateMany({ where: { userId: target.id, tokenHash, usedAt: null }, data: { usedAt: new Date() } });
+      return res.status(502).json({ error: "The activation invitation could not be delivered. Check the staff contact details and messaging configuration, then try again." });
+    }
+    return res.json({ message: "A new activation invitation was sent. The previous invitation has been invalidated.", delivery: { email, mobile }, expiresAt });
+  } catch (error) { next(error); }
+});
+
 router.post("/", managers, async (req, res, next) => {
   try {
     const parsed = createSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: "Please check the staff details", details: parsed.error.flatten() });
     const data = parsed.data;
+    if (req.user.role === UserRole.HOD && ![UserRole.TEACHER, UserRole.CLASS_TEACHER].includes(data.role)) return res.status(403).json({ error: "HOD accounts can invite teachers and class teachers only." });
     const base = usernameBase(data.firstName, data.lastName);
     let username = base + "@ndere.co.ke";
     for (let suffix = 2; await prisma.user.findUnique({ where: { username } }); suffix++) {
