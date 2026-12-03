@@ -15,7 +15,7 @@ const createSchema = z.object({
   firstName: z.string().trim().min(1).max(80),
   lastName: z.string().trim().min(1).max(80),
   email: z.string().trim().email().max(254).transform(v => v.toLowerCase()),
-  phone: z.string().trim().max(25).optional(),
+  phone: z.string().trim().min(7).max(25),
   staffNumber: z.string().trim().max(40).optional(),
   qualification: z.string().trim().max(160).optional(),
   role: z.enum(["DEPUTY_HEADTEACHER", "HOD", "BURSAR", "TEACHER", "CLASS_TEACHER", "LIBRARIAN", "STOREKEEPER"])
