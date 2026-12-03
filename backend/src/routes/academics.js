@@ -5,7 +5,7 @@ import {requireAuth,allowRoles} from "../middleware/auth.js";
 import { ensureSchoolSetup, learningAreasForGrade } from "../services/schoolSetup.js";
 import { sendSchoolNotifications } from "../services/notifications.js";
 const router=Router(),prisma=new PrismaClient();router.use(requireAuth);
-router.post("/streams",allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER),async(req,res,next)=>{try{
+router.post("/streams",allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.HOD),async(req,res,next)=>{try{
  const parsed=z.object({gradeLevel:z.number().int().min(-2).max(9),name:z.string().trim().min(1).max(30)}).safeParse(req.body);
  if(!parsed.success)return res.status(400).json({error:"Enter a valid grade and stream name"});
  const grade=await prisma.grade.findFirst({where:{schoolId:req.user.schoolId,level:parsed.data.gradeLevel}});
@@ -15,7 +15,7 @@ router.post("/streams",allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACH
  res.status(201).json({stream:{id:stream.id,name:stream.name,grade:grade.name}});
  }catch(e){if(e.code==="P2002")return res.status(409).json({error:"That stream already exists in this grade"});next(e);}});
 router.get("/grades",async(req,res,next)=>{try{await ensureSchoolSetup(prisma,req.user.schoolId);const grades=await prisma.grade.findMany({where:{schoolId:req.user.schoolId},orderBy:{level:"asc"},include:{_count:{select:{streams:true}},streams:{select:{id:true,name:true}}}});res.json({grades});}catch(e){next(e);}});
-router.post("/initialize-grades",allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER),async(req,res,next)=>{try{
+router.post("/initialize-grades",allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.HOD),async(req,res,next)=>{try{
  const levels=[-2,-1,0,1,2,3,4,5,6,7,8,9],names={[-2]:"Playgroup",[-1]:"PP1",[0]:"PP2"},existing=await prisma.grade.findMany({where:{schoolId:req.user.schoolId},select:{level:true}}),present=new Set(existing.map(g=>g.level)),missing=levels.filter(n=>!present.has(n));
  if(missing.length)await prisma.grade.createMany({data:missing.map(level=>({schoolId:req.user.schoolId,level,name:names[level]||`Grade ${level}`}))});
  await prisma.auditLog.create({data:{schoolId:req.user.schoolId,userId:req.user.id,action:"PRIMARY_JUNIOR_GRADES_INITIALIZED",entityType:"Grade",entityId:req.user.schoolId,details:{grades:[1,2,3,4,5,6,7,8,9]}}});
@@ -25,7 +25,7 @@ router.post("/initialize-grades",allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY
 
 const yearSchema=z.object({name:z.string().trim().min(4).max(30),startDate:z.string().date(),endDate:z.string().date(),isCurrent:z.boolean().optional()});
 router.get("/years",async(req,res,next)=>{try{await ensureSchoolSetup(prisma,req.user.schoolId);const years=await prisma.academicYear.findMany({where:{schoolId:req.user.schoolId},orderBy:{startDate:"desc"},include:{terms:{orderBy:{startDate:"asc"}}}});res.json({years});}catch(e){next(e);}});
-router.post("/years",allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER),async(req,res,next)=>{try{
+router.post("/years",allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.HOD),async(req,res,next)=>{try{
  const p=yearSchema.safeParse(req.body);if(!p.success)return res.status(400).json({error:"Enter a valid academic year and date range"});
  const d=p.data,start=new Date(d.startDate+"T00:00:00.000Z"),end=new Date(d.endDate+"T00:00:00.000Z");
  if(end<=start)return res.status(400).json({error:"The end date must be after the start date"});
@@ -142,7 +142,7 @@ router.post("/assessments/:id/submit",teachingRoles,async(req,res,next)=>{try{
  await prisma.auditLog.create({data:{schoolId:req.user.schoolId,userId:req.user.id,action:"CBC_ASSESSMENT_SUBMITTED",entityType:"Assessment",entityId:assessment.id,details:{submittedAt:submittedAt.toISOString(),resultCount}}});
  res.json({message:"Assessment submitted to school leadership and class reporting.",assessment:{id:updated.id,submittedAt:updated.submittedAt}});
  }catch(e){next(e);}});
-router.post("/assessments/:id/publish",allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER),async(req,res,next)=>{try{
+router.post("/assessments/:id/publish",allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.HOD),async(req,res,next)=>{try{
  const assessment=await prisma.assessment.findFirst({where:{id:req.params.id,classStream:{grade:{schoolId:req.user.schoolId}}},include:{_count:{select:{results:true}}}});
  if(!assessment)return res.status(404).json({error:"Assessment not found"});
  if(assessment.publishedAt)return res.status(409).json({error:"This assessment is already published"});
