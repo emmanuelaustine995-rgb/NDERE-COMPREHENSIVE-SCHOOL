@@ -3,6 +3,7 @@ import { PrismaClient, UserRole, LearnerReportStatus } from "@prisma/client";
 import { z } from "zod";
 import { requireAuth, allowRoles } from "../middleware/auth.js";
 import { learningAreasForGrade } from "../services/schoolSetup.js";
+import { sendSchoolNotifications } from "../services/notifications.js";
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -139,7 +140,11 @@ router.post("/:id/release", leaders, async (req, res, next) => {
     if (report.status !== LearnerReportStatus.APPROVED) return res.status(409).json({ error: "Approve the report before releasing it to the guardian." });
     const updated = await prisma.learnerReport.update({ where: { id: report.id }, data: { status: LearnerReportStatus.RELEASED, releasedAt: new Date() } });
     await prisma.auditLog.create({ data: { schoolId: req.user.schoolId, userId: req.user.id, action: "LEARNER_REPORT_RELEASED", entityType: "LearnerReport", entityId: report.id } });
-    res.json({ message: "Report released to the guardian portal.", report: updated });
+    const student = await prisma.student.findFirst({ where: { id: report.studentId, schoolId: req.user.schoolId }, include: { guardians: { include: { guardian: { select: { phone: true } } } } } });
+    const phones = (student?.guardians || []).map(x => x.guardian.phone);
+    const portal = process.env.FRONTEND_URL || "https://ndere-school-web.onrender.com";
+    void sendSchoolNotifications(phones, "NDERE COMPREHENSIVE SCHOOL: A learner report for " + (student?.firstName || "your learner") + " " + (student?.lastName || "") + " has been released. Sign in to the parent portal to view it: " + portal);
+    res.json({ message: "Report released. SMS and WhatsApp notifications are being sent where configured.", report: updated });
   } catch (error) { next(error); }
 });
 
