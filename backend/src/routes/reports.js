@@ -166,8 +166,7 @@ router.post("/class/share", reviewers, async (req, res, next) => {
       orderBy: { subject: { name: "asc" } }
     });
     const curriculumNames = learningAreasForGrade(stream.grade.level);
-    const curriculumSubjects = await prisma.subject.findMany({ where: { schoolId: req.user.schoolId, name: { in: curriculumNames } }, select: { name: true } });
-    const subjectNames = [...new Set([...curriculumSubjects.map(x => x.name), ...assessments.map(x => x.subject.name)])].sort((a, b) => a.localeCompare(b));
+    const subjectNames = [...new Set([...curriculumNames, ...assessments.map(x => x.subject.name)])].sort((a, b) => a.localeCompare(b));
     const delivery = [];
     for (const report of reports) {
       const student = report.student;
@@ -178,8 +177,10 @@ router.post("/class/share", reviewers, async (req, res, next) => {
         const recorded = subjectAssessments.map(a => {
           const result = a.results.find(x => x.studentId === student.id);
           if (!result) return null;
-          if (result.achievement) return result.achievement;
-          return result.score !== null ? String(Number(result.score)) + (a.maxScore !== null ? "/" + String(Number(a.maxScore)) : "") : null;
+          const parts = [];
+          if (result.score !== null) parts.push(String(Number(result.score)) + (a.maxScore !== null ? "/" + String(Number(a.maxScore)) : ""));
+          if (result.achievement) parts.push(result.achievement);
+          return parts.length ? parts.join(" · ") : null;
         }).filter(Boolean);
         return subjectName + ": " + (recorded.length ? recorded.join(", ") : "N/A");
       });
