@@ -38,7 +38,7 @@ function SignIn({ onSignedIn }) {
   finally{setBusy(false);}
  }
  return <div className="auth-screen"><form className="auth-card" onSubmit={setupMode?bootstrap:submit}>
-  <div className="auth-brand"><div className="brand-mark"><School size={25}/></div><div><strong>NDERE</strong><span>COMPREHENSIVE SCHOOL</span></div></div>
+  <div className="auth-brand"><img className="kicd-login-logo" src="https://orangebook.kec.ac.ke/themes/claro_sub/img/logo.png" alt="Kenya Institute of Curriculum Development (KICD) logo" /><div className="auth-school-brand"><strong>NDERE</strong><span>COMPREHENSIVE SCHOOL</span></div></div>
   <p className="eyebrow">{inviteToken?"GUARDIAN ACCOUNT ACTIVATION":setupMode?"FIRST-TIME SCHOOL SETUP":"SECURE SCHOOL WORKSPACE"}</p>
   <h1>{inviteToken?"Activate your family portal":setupMode?"Create school administrator":"Welcome back"}</h1>
   <p className="auth-muted">{inviteToken?"Create a private password to access your linked learner records.":setupMode?"Create the first authorised school administrator. This one-time setup requires the private bootstrap secret configured by the school owner.":"Sign in with your authorised school account."}</p>
@@ -60,6 +60,7 @@ function SignIn({ onSignedIn }) {
   <button className="auth-submit" disabled={busy}>{busy?"Please wait…":setupMode?"Create administrator":inviteToken?"Activate guardian account":"Sign in securely"}</button>
   {!inviteToken&&<button type="button" className="secondary-action" disabled={busy} onClick={()=>{setError("");setNotice("");setSetupMode(!setupMode);}}>{setupMode?"Back to sign in":"First-time school setup"}</button>}
   <p className="auth-foot"><ShieldCheck size={15}/> {setupMode?"One-time setup. Only the first administrator can be created this way.":"Access is restricted to authorised school users."}</p>
+   <p className="kicd-powered">Powered by Kenya Institute of Curriculum Development ©2027</p>
  </form></div>;
 }
 
