@@ -127,7 +127,7 @@ router.post("/staff-invitations/accept", staffActivationLimit, async (req, res, 
       await tx.auditLog.create({ data: { schoolId: user.schoolId, userId: user.id, action: "STAFF_ACCOUNT_ACTIVATED", entityType: "User", entityId: user.id } });
       return user;
     }, { isolationLevel: "Serializable" });
-    return res.status(200).json({ message: "Your staff account is active. Sign in with your school username and new password.", user: activated });
+    return res.status(200).json({ message: "Your staff account is active.", token: issueToken(activated), expiresIn: 28800, user: activated });
   } catch (error) {
     if (error.code === "P2034" || error.status) return res.status(error.status || 409).json({ error: error.message || "Invitation is already being accepted" });
     next(error);
