@@ -154,8 +154,10 @@ router.post("/class/share", reviewers, async (req, res, next) => {
     const term = await prisma.term.findFirst({ where: { id: termId, academicYearId } });
     if (!stream || !year || !term) return res.status(404).json({ error: "Selected class, year or term was not found." });
     if (!await isClassTeacher(req, stream.id, year.id)) return res.status(403).json({ error: "Only the appointed class teacher or school leadership can share this class's reports." });
+    const canApproveAndShare = [UserRole.HEADTEACHER, UserRole.DEPUTY_HEADTEACHER, UserRole.HOD].includes(req.user.role);
+    const shareStatuses = canApproveAndShare ? [LearnerReportStatus.SUBMITTED, LearnerReportStatus.APPROVED] : [LearnerReportStatus.APPROVED];
     const reports = await prisma.learnerReport.findMany({
-      where: { classStreamId, academicYearId, termId, status: LearnerReportStatus.APPROVED, student: { schoolId: req.user.schoolId, isActive: true } },
+      where: { classStreamId, academicYearId, termId, status: { in: shareStatuses }, student: { schoolId: req.user.schoolId, isActive: true } },
       include: { student: { include: { guardians: { include: { guardian: { select: { firstName: true, lastName: true, phone: true } } } } } }
     });
     if (!reports.length) return res.status(409).json({ error: "There are no approved reports ready to share. Submit and approve the class reports first." });
@@ -202,6 +204,10 @@ router.post("/class/share", reviewers, async (req, res, next) => {
         report.headteacherComment ? "School remarks: " + report.headteacherComment : "School remarks: N/A",
         "Detailed report: sign in to your secure parent portal."
       ].filter(Boolean).join("\n").slice(0, 4000);
+      if (report.status === LearnerReportStatus.SUBMITTED) {
+        await prisma.learnerReport.update({ where: { id: report.id }, data: { status: LearnerReportStatus.APPROVED, approvedById: req.user.id } });
+        await prisma.auditLog.create({ data: { schoolId: req.user.schoolId, userId: req.user.id, action: "LEARNER_REPORT_APPROVED", entityType: "LearnerReport", entityId: report.id } });
+      }
       await prisma.learnerReport.update({ where: { id: report.id }, data: { status: LearnerReportStatus.RELEASED, releasedAt: new Date() } });
       const sent = [];
       for (const phone of guardianPhones) sent.push({ phone, ...(await sendSchoolSmsNotification(phone, message)) });
