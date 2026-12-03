@@ -93,7 +93,7 @@ router.post("/",canManage,async(req,res,next)=>{try{
    sequence=await tx.admissionSequence.update({
     where:{id:sequence.id},data:{lastNumber:{increment:1}}
    });
-   admissionNumber=`ND-${year}-${String(sequence.lastNumber).padStart(5,"0")}`;
+   admissionNumber=`${String(year).slice(-2)}-${String(sequence.lastNumber).padStart(3,"0")}`;
   }
   const created=await tx.student.create({data:{
    schoolId:req.user.schoolId,admissionNumber,firstName:d.firstName,middleName:d.middleName||null,lastName:d.lastName,photoData:d.photoData||null,photoConsentAt:d.photoData?new Date():null
