@@ -6,7 +6,7 @@ import { requireAuth, allowRoles } from "../middleware/auth.js";
 import { sendSchoolNotifications } from "../services/notifications.js";
 
 const router=Router(), prisma=new PrismaClient();
-const managers=allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.BURSAR);
+const managers=allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.HOD,UserRole.BURSAR);
 const chargeSchema=z.object({studentId:z.string().min(1),description:z.string().trim().min(2).max(160),category:z.string().trim().min(2).max(60),amount:z.number().positive().max(10000000),academicYear:z.string().trim().max(20).optional()});
 const paymentSchema=z.object({studentId:z.string().min(1),amount:z.number().positive().max(10000000),method:z.enum(["CASH","BANK","OTHER"]),payerPhone:z.string().trim().max(25).optional()});
 router.use(requireAuth);
