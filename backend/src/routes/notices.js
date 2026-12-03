@@ -2,7 +2,7 @@ import { Router } from "express";
 import { PrismaClient, UserRole } from "@prisma/client";
 import { z } from "zod";
 import { requireAuth, allowRoles } from "../middleware/auth.js";
-import { sendSchoolNotifications } from "../services/notifications.js";
+import { sendSchoolNotifications, sendSchoolEmailNotifications } from "../services/notifications.js";
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -141,6 +141,7 @@ router.post("/", leaders, async (req, res, next) => {
       return created;
     });
     const phones = [];
+    const emails = [];
     if (["ALL", "FAMILIES"].includes(d.audience)) {
       const guardians = await prisma.guardian.findMany({
         where: {
@@ -155,21 +156,36 @@ router.post("/", leaders, async (req, res, next) => {
             }
           }
         },
-        select: { phone: true }
+        select: { phone: true, email: true, firstName: true, lastName: true }
       });
       phones.push(...guardians.map(x => x.phone));
+      emails.push(...guardians.filter(x => x.email).map(x => ({ email: x.email, name: x.firstName + " " + x.lastName })));
     }
     if (["ALL", "STAFF"].includes(d.audience)) {
-      const staff = await prisma.user.findMany({ where: { schoolId: req.user.schoolId, phone: { not: null }, role: { notIn: [UserRole.PARENT, UserRole.STUDENT, UserRole.PLATFORM_ADMIN] } }, select: { phone: true } });
+      const staff = await prisma.user.findMany({ where: { schoolId: req.user.schoolId, phone: { not: null }, role: { notIn: [UserRole.PARENT, UserRole.STUDENT, UserRole.PLATFORM_ADMIN] } }, select: { phone: true, email: true, firstName: true, lastName: true } });
       phones.push(...staff.map(x => x.phone));
+      emails.push(...staff.filter(x => x.email).map(x => ({ email: x.email, name: x.firstName + " " + x.lastName })));
     }
     if (d.audience === "LEADERS") {
-      const leadership = await prisma.user.findMany({ where: { schoolId: req.user.schoolId, phone: { not: null }, role: { in: [UserRole.HEADTEACHER, UserRole.DEPUTY_HEADTEACHER, UserRole.HOD] } }, select: { phone: true } });
+      const leadership = await prisma.user.findMany({ where: { schoolId: req.user.schoolId, phone: { not: null }, role: { in: [UserRole.HEADTEACHER, UserRole.DEPUTY_HEADTEACHER, UserRole.HOD] } }, select: { phone: true, email: true, firstName: true, lastName: true } });
       phones.push(...leadership.map(x => x.phone));
+      emails.push(...leadership.filter(x => x.email).map(x => ({ email: x.email, name: x.firstName + " " + x.lastName })));
     }
     const classLabel = notice.classStream ? notice.classStream.grade.name + " " + notice.classStream.name : "School-wide";
-    void sendSchoolNotifications(phones, "NDERE COMPREHENSIVE SCHOOL: " + classLabel + " NOTICE: " + d.title + ". " + d.body);
-    res.status(201).json({ message: "School notice published. SMS and WhatsApp notifications are being sent where configured.", notice: noticeView(notice) });
+    const message = "NDERE COMPREHENSIVE SCHOOL: " + classLabel + " NOTICE: " + d.title + ". " + d.body;
+    const [mobileDelivery, emailDelivery] = await Promise.all([
+      sendSchoolNotifications(phones, message),
+      sendSchoolEmailNotifications(emails, "NDERE School notice: " + d.title, message)
+    ]);
+    res.status(201).json({
+      message: "Notice published. Check the channel results before assuming delivery.",
+      notice: noticeView(notice),
+      delivery: {
+        sms: (mobileDelivery.results || []).flatMap(x => x.results || []).filter(x => x.channel === "sms"),
+        whatsapp: (mobileDelivery.results || []).flatMap(x => x.results || []).filter(x => x.channel === "whatsapp"),
+        email: emailDelivery.results
+      }
+    });
   } catch (e) { next(e); }
 });
 
