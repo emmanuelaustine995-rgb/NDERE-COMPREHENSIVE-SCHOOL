@@ -366,6 +366,13 @@ model LearnerReport {
   status              LearnerReportStatus @default(DRAFT)
   classTeacherComment String?
   headteacherComment  String?
+  learnerStrengths    String?            @db.Text
+  areasForSupport     String?            @db.Text
+  coreCompetencies    String?            @db.Text
+  coreValues          String?            @db.Text
+  communityServiceLearning String?       @db.Text
+  pertinentContemporaryIssues String?    @db.Text
+  learnerConduct      String?            @db.Text
   attendancePresent   Int                @default(0)
   attendanceAbsent    Int                @default(0)
   createdById         String
