@@ -191,9 +191,16 @@ router.post("/class/share", reviewers, async (req, res, next) => {
         "Class: " + stream.grade.name + " " + stream.name,
         "Term: " + term.name + " " + year.name,
         ...lines,
-        report.classTeacherComment ? "Class teacher: " + report.classTeacherComment : "",
-        report.headteacherComment ? "School remarks: " + report.headteacherComment : "",
-        "The detailed report is available in your secure parent portal."
+        "Strengths: " + (report.learnerStrengths || "N/A"),
+        "Areas for support: " + (report.areasForSupport || "N/A"),
+        "Core competencies: " + (report.coreCompetencies || "N/A"),
+        "Core values: " + (report.coreValues || "N/A"),
+        "Community service learning: " + (report.communityServiceLearning || "N/A"),
+        "PCIs: " + (report.pertinentContemporaryIssues || "N/A"),
+        "Conduct and participation: " + (report.learnerConduct || "N/A"),
+        report.classTeacherComment ? "Class teacher: " + report.classTeacherComment : "Class teacher: N/A",
+        report.headteacherComment ? "School remarks: " + report.headteacherComment : "School remarks: N/A",
+        "Detailed report: sign in to your secure parent portal."
       ].filter(Boolean).join("\n").slice(0, 4000);
       await prisma.learnerReport.update({ where: { id: report.id }, data: { status: LearnerReportStatus.RELEASED, releasedAt: new Date() } });
       const sent = [];
