@@ -142,7 +142,21 @@ router.post("/", leaders, async (req, res, next) => {
     });
     const phones = [];
     if (["ALL", "FAMILIES"].includes(d.audience)) {
-      const guardians = await prisma.guardian.findMany({ where: { students: { some: { student: { schoolId: req.user.schoolId, ...(d.classStreamId ? { enrollments: { some: { classStreamId: d.classStreamId, status: "ACTIVE" } } } : { isActive: true }) } } }, select: { phone: true } });
+      const guardians = await prisma.guardian.findMany({
+        where: {
+          students: {
+            some: {
+              student: {
+                schoolId: req.user.schoolId,
+                ...(d.classStreamId
+                  ? { enrollments: { some: { classStreamId: d.classStreamId, status: "ACTIVE" } } }
+                  : { isActive: true })
+              }
+            }
+          }
+        },
+        select: { phone: true }
+      });
       phones.push(...guardians.map(x => x.phone));
     }
     if (["ALL", "STAFF"].includes(d.audience)) {
