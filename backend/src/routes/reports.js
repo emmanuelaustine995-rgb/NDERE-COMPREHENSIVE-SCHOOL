@@ -104,13 +104,13 @@ router.post("/compile", reviewers, async (req, res, next) => {
 
 router.patch("/:id/class-review", reviewers, async (req, res, next) => {
   try {
-    const p = z.object({ classTeacherComment: z.string().trim().min(3).max(1500), attendancePresent: z.number().int().min(0).max(400).optional(), attendanceAbsent: z.number().int().min(0).max(400).optional() }).safeParse(req.body);
+    const p = z.object({ classTeacherComment: z.string().trim().min(3).max(1500), attendancePresent: z.number().int().min(0).max(400).optional(), attendanceAbsent: z.number().int().min(0).max(400).optional(), learnerStrengths: z.string().trim().max(1500).optional(), areasForSupport: z.string().trim().max(1500).optional(), coreCompetencies: z.string().trim().max(1500).optional(), coreValues: z.string().trim().max(1500).optional(), communityServiceLearning: z.string().trim().max(1500).optional(), pertinentContemporaryIssues: z.string().trim().max(1500).optional(), learnerConduct: z.string().trim().max(1500).optional() }).safeParse(req.body);
     if (!p.success) return res.status(400).json({ error: "Enter a valid class teacher comment and attendance totals." });
     const report = await prisma.learnerReport.findFirst({ where: { id: req.params.id, student: { schoolId: req.user.schoolId } } });
     if (!report) return res.status(404).json({ error: "Report form not found." });
     if (!await isClassTeacher(req, report.classStreamId, report.academicYearId)) return res.status(403).json({ error: "Only the appointed class teacher or school leadership can complete this class review." });
     if ([LearnerReportStatus.APPROVED, LearnerReportStatus.RELEASED].includes(report.status)) return res.status(409).json({ error: "This report is approved or released and is locked." });
-    const updated = await prisma.learnerReport.update({ where: { id: report.id }, data: { classTeacherComment: p.data.classTeacherComment, attendancePresent: p.data.attendancePresent ?? report.attendancePresent, attendanceAbsent: p.data.attendanceAbsent ?? report.attendanceAbsent, status: LearnerReportStatus.SUBMITTED, reviewedById: req.user.id } });
+    const updated = await prisma.learnerReport.update({ where: { id: report.id }, data: { classTeacherComment: p.data.classTeacherComment, attendancePresent: p.data.attendancePresent ?? report.attendancePresent, attendanceAbsent: p.data.attendanceAbsent ?? report.attendanceAbsent, learnerStrengths: p.data.learnerStrengths, areasForSupport: p.data.areasForSupport, coreCompetencies: p.data.coreCompetencies, coreValues: p.data.coreValues, communityServiceLearning: p.data.communityServiceLearning, pertinentContemporaryIssues: p.data.pertinentContemporaryIssues, learnerConduct: p.data.learnerConduct, status: LearnerReportStatus.SUBMITTED, reviewedById: req.user.id } });
     await prisma.auditLog.create({ data: { schoolId: req.user.schoolId, userId: req.user.id, action: "LEARNER_REPORT_SUBMITTED", entityType: "LearnerReport", entityId: report.id } });
     res.json({ message: "Class review submitted to school leadership.", report: updated });
   } catch (error) { next(error); }
