@@ -3,6 +3,7 @@ import { PrismaClient, UserRole, PaymentMethod, PaymentStatus } from "@prisma/cl
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { requireAuth, allowRoles } from "../middleware/auth.js";
+import { sendSchoolNotifications } from "../services/notifications.js";
 
 const router=Router(), prisma=new PrismaClient();
 const managers=allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.BURSAR);
@@ -70,7 +71,10 @@ router.post("/payments/:id/verify",managers,async(req,res,next)=>{try{
   await tx.auditLog.create({data:{schoolId:req.user.schoolId,userId:req.user.id,action:"PAYMENT_CONFIRMED",entityType:"Payment",entityId:updated.id,details:{amount:Number(updated.amount),reference:updated.providerReference}}});
   return updated;
  });
- res.json({message:"Payment verified and official receipt issued. The receipt number is now part of the permanent finance record.",payment});
+ const student=await prisma.student.findFirst({where:{id:payment.studentId,schoolId:req.user.schoolId},include:{guardians:{include:{guardian:{select:{phone:true}}}}}});
+ const phones=(student?.guardians||[]).map(x=>x.guardian.phone);
+ void sendSchoolNotifications(phones,"NDERE COMPREHENSIVE SCHOOL: Fee payment confirmed for "+(student?.firstName||"learner")+" "+(student?.lastName||"")+". Amount: KES "+Number(payment.amount).toLocaleString("en-KE")+". Receipt: "+payment.receiptNumber+". Thank you.");
+ res.json({message:"Payment verified and official receipt issued. SMS and WhatsApp notifications are being sent where configured.",payment});
  }catch(e){if(e.status)return res.status(e.status).json({error:e.message});next(e);}});
 
 router.post("/payments/:id/reverse",managers,async(req,res,next)=>{try{
