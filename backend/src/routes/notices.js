@@ -2,6 +2,7 @@ import { Router } from "express";
 import { PrismaClient, UserRole } from "@prisma/client";
 import { z } from "zod";
 import { requireAuth, allowRoles } from "../middleware/auth.js";
+import { sendSchoolNotifications } from "../services/notifications.js";
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -139,7 +140,22 @@ router.post("/", leaders, async (req, res, next) => {
       });
       return created;
     });
-    res.status(201).json({ message: "School notice published", notice: noticeView(notice) });
+    const phones = [];
+    if (["ALL", "FAMILIES"].includes(d.audience)) {
+      const guardians = await prisma.guardian.findMany({ where: { students: { some: { student: { schoolId: req.user.schoolId, ...(d.classStreamId ? { enrollments: { some: { classStreamId: d.classStreamId, status: "ACTIVE" } } } : { isActive: true }) } } }, select: { phone: true } });
+      phones.push(...guardians.map(x => x.phone));
+    }
+    if (["ALL", "STAFF"].includes(d.audience)) {
+      const staff = await prisma.user.findMany({ where: { schoolId: req.user.schoolId, phone: { not: null }, role: { notIn: [UserRole.PARENT, UserRole.STUDENT, UserRole.PLATFORM_ADMIN] } }, select: { phone: true } });
+      phones.push(...staff.map(x => x.phone));
+    }
+    if (d.audience === "LEADERS") {
+      const leadership = await prisma.user.findMany({ where: { schoolId: req.user.schoolId, phone: { not: null }, role: { in: [UserRole.HEADTEACHER, UserRole.DEPUTY_HEADTEACHER, UserRole.HOD] } }, select: { phone: true } });
+      phones.push(...leadership.map(x => x.phone));
+    }
+    const classLabel = notice.classStream ? notice.classStream.grade.name + " " + notice.classStream.name : "School-wide";
+    void sendSchoolNotifications(phones, "NDERE COMPREHENSIVE SCHOOL: " + classLabel + " NOTICE: " + d.title + ". " + d.body);
+    res.status(201).json({ message: "School notice published. SMS and WhatsApp notifications are being sent where configured.", notice: noticeView(notice) });
   } catch (e) { next(e); }
 });
 
