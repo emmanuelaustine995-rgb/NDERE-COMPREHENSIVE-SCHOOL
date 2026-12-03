@@ -11,6 +11,8 @@ const API_BASE = import.meta.env.VITE_API_URL || "https://ndere-school-api.onren
 
 function SignIn({ onSignedIn }) {
  const [identifier,setIdentifier]=useState(""); const [password,setPassword]=useState(""); const [confirmPassword,setConfirmPassword]=useState("");
+ const [resetToken]=useState(()=>new URLSearchParams(window.location.hash.slice(1)).get("resetPassword")||"");
+ const [forgotMode,setForgotMode]=useState(false); const [resetEmail,setResetEmail]=useState("");
  const [guardianInviteToken]=useState(()=>new URLSearchParams(window.location.hash.slice(1)).get("guardianInvite")||"");
  const [staffInviteToken]=useState(()=>new URLSearchParams(window.location.hash.slice(1)).get("staffInvite")||"");
  const inviteToken=guardianInviteToken||staffInviteToken;
@@ -19,6 +21,17 @@ function SignIn({ onSignedIn }) {
  async function submit(e){
   e.preventDefault(); setBusy(true); setError("");setNotice("");
   try {
+   if(resetToken){
+    if(password!==confirmPassword)throw new Error("The passwords do not match");
+    const response=await fetch(`${API_BASE}/api/auth/password-reset/complete`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token:resetToken,newPassword:password})});
+    const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not reset password");
+    window.history.replaceState({},document.title,window.location.pathname);setPassword("");setConfirmPassword("");setIdentifier("");setNotice(data.message);setError("");return;
+   }
+   if(forgotMode){
+    const response=await fetch(`${API_BASE}/api/auth/password-reset/request`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:resetEmail})});
+    const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not request password reset");
+    setNotice(data.message);setError("");return;
+   }
    if(inviteToken&&password!==confirmPassword)throw new Error("The passwords do not match");
    const endpoint=guardianInviteToken?"/api/auth/guardian-invitations/accept":staffInviteToken?"/api/auth/staff-invitations/accept":"/api/auth/login";
    const payload=inviteToken?{token:inviteToken,password}:{identifier,password};
@@ -39,13 +52,18 @@ function SignIn({ onSignedIn }) {
   }catch(err){setError(err.message==="Failed to fetch"?"Could not reach the school server. Please try again shortly.":err.message);}
   finally{setBusy(false);}
  }
- const activation=Boolean(inviteToken);
- return <div className="auth-screen"><form className="auth-card" onSubmit={setupMode?bootstrap:submit}>
+ const activation=Boolean(inviteToken); const recoveryMode=forgotMode||Boolean(resetToken);
+ return <div className="auth-screen"><form className="auth-card" onSubmit= {setupMode?bootstrap:submit}>
   <div className="auth-brand"><div className="ministry-identity"><img className="ministry-emblem" src="https://commons.wikimedia.org/wiki/Special:FilePath/Coat_of_arms_of_Kenya_(Official).svg" alt="Coat of arms of the Republic of Kenya" /><div className="ministry-wordmark"><span>REPUBLIC OF KENYA</span><strong>MINISTRY OF EDUCATION</strong><small>EDUCATION • EQUITY • EXCELLENCE</small></div></div><div className="auth-brand-divider"></div><div className="auth-school-brand"><strong>NDERE</strong><span>COMPREHENSIVE SCHOOL</span><small>SECURE SCHOOL PORTAL</small></div></div>
-  <p className="eyebrow">{staffInviteToken?"STAFF ACCOUNT ACTIVATION":guardianInviteToken?"GUARDIAN ACCOUNT ACTIVATION":setupMode?"FIRST-TIME SCHOOL SETUP":"SECURE SCHOOL WORKSPACE"}</p>
-  <h1>{staffInviteToken?"Activate your staff account":guardianInviteToken?"Activate your family portal":setupMode?"Create school administrator":"Welcome back"}</h1>
-  <p className="auth-muted">{staffInviteToken?"Create your private password to activate your school staff account.":guardianInviteToken?"Create a private password to access your linked learner records.":setupMode?"Create the first authorised school administrator. This one-time setup requires the private bootstrap secret configured by the school owner.":"Sign in with your NDERE username or registered email address."}</p>
-  {setupMode?<>
+  <p className="eyebrow">{resetToken?"PASSWORD RESET":forgotMode?"ACCOUNT RECOVERY":staffInviteToken?"STAFF ACCOUNT ACTIVATION":guardianInviteToken?"GUARDIAN ACCOUNT ACTIVATION":setupMode?"FIRST-TIME SCHOOL SETUP":"SECURE SCHOOL WORKSPACE"}</p>
+  <h1>{resetToken?"Choose a new password":forgotMode?"Reset your password":staffInviteToken?"Activate your staff account":guardianInviteToken?"Activate your family portal":setupMode?"Create school administrator":"Welcome back"}</h1>
+  <p className="auth-muted">{staffInviteToken?"Create your private password to activate your school staff account.":guardianInviteToken?"Create a private password to access your linked learner records.":setupMode?"Create the first authorised school administrator. This one-time setup requires the private bootstrap secret configured by the school owner.":resetToken?"Enter and confirm a new password of at least 12 characters.":forgotMode?"Enter the email address already registered to your school account. We will send a secure reset link if the account is active.":"Sign in with your NDERE username or registered email address."}</p>
+  {resetToken?<>
+   <label>New password (at least 12 characters)</label><input type="password" required minLength={12} maxLength={128} autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Create a new password"/>
+   <label>Confirm new password</label><input type="password" required minLength={12} maxLength={128} autoComplete="new-password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} placeholder="Enter the new password again"/>
+  </>:forgotMode?<>
+   <label>Registered email address</label><input type="email" required maxLength={254} autoComplete="email" value={resetEmail} onChange={e=>setResetEmail(e.target.value)} placeholder="you@example.com"/>
+  </>:setupMode?<>
    <label>School name *</label><input required maxLength={160} value={setup.schoolName} onChange={e=>setSetup({...setup,schoolName:e.target.value})}/>
    <label>County</label><input maxLength={100} value={setup.county} onChange={e=>setSetup({...setup,county:e.target.value})} placeholder="e.g. Kiambu"/>
    <div className="form-grid"><label>Administrator first name *<input required maxLength={80} value={setup.firstName} onChange={e=>setSetup({...setup,firstName:e.target.value})}/></label><label>Last name *<input required maxLength={80} value={setup.lastName} onChange={e=>setSetup({...setup,lastName:e.target.value})}/></label></div>
@@ -60,8 +78,10 @@ function SignIn({ onSignedIn }) {
    {activation&&<><label>Confirm password</label><input type="password" autoComplete="new-password" required minLength={12} value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} placeholder="Enter the same password again"/></>}
   </>}
   {error&&<div className="auth-error" role="alert">{error}</div>}{notice&&<div className="module-success" role="status">{notice}</div>}
-  <button className="auth-submit" disabled={busy}>{busy?"Please wait…":setupMode?"Create administrator":staffInviteToken?"Activate staff account":guardianInviteToken?"Activate guardian account":"Sign in securely"}</button>
-  {!activation&&<button type="button" className="secondary-action" disabled={busy} onClick={()=>{setError("");setNotice("");setSetupMode(!setupMode);}}>{setupMode?"Back to sign in":"First-time school setup"}</button>}
+  <button className="auth-submit" disabled={busy}>{busy?"Please wait…":setupMode?"Create administrator":resetToken?"Save new password":forgotMode?"Send reset link":staffInviteToken?"Activate staff account":guardianInviteToken?"Activate guardian account":"Sign in securely"}</button>
+  {!activation&&!resetToken&&!setupMode&&!forgotMode&&<button type="button" className="text-action" disabled={busy} onClick={()=>{setError("");setNotice("");setResetEmail(identifier.includes("@")?identifier:"");setForgotMode(true);}}>Forgot password?</button>}
+  {!activation&&!resetToken&&(forgotMode?<button type="button" className="secondary-action" disabled={busy} onClick={()=>{setForgotMode(false);setError("");setNotice("");}}>Back to sign in</button>:<button type="button" className="secondary-action" disabled={busy} onClick={()=>{setError("");setNotice("");setSetupMode(!setupMode);}}>{setupMode?"Back to sign in":"First-time school setup"}</button>)}
+  {resetToken&&<button type="button" className="secondary-action" disabled={busy} onClick={()=>{window.history.replaceState({},document.title,window.location.pathname);window.location.reload();}}>Back to sign in</button>}
   <p className="auth-foot"><ShieldCheck size={15}/> {setupMode?"One-time setup. Only the first administrator can be created.":"Access is restricted to authorised school users."}</p>
    <p className="kicd-powered">Competency-Based Education • Kenya</p>
  </form></div>;
