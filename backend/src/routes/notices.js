@@ -28,9 +28,9 @@ router.get("/", async (req, res, next) => {
       },
       orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
       take: 100,
-      include: { createdBy: { select: { firstName: true, lastName: true } } }
+      include: { createdBy: { select: { firstName: true, lastName: true } }, classStream: { include: { grade: { select: { name: true } } } } }
     });
-    res.json({ notices: notices.map(n => ({ ...n, author: [n.createdBy.firstName, n.createdBy.lastName].join(" "), createdBy: undefined })) });
+    res.json({ notices: notices.map(n => ({ ...n, author: [n.createdBy.firstName, n.createdBy.lastName].join(" "), classStream: n.classStream ? { id: n.classStream.id, label: n.classStream.grade.name + (n.classStream.name && n.classStream.name !== "A" ? " · " + n.classStream.name : "") } : null, createdBy: undefined })) });
   } catch (e) { next(e); }
 });
 
@@ -47,13 +47,13 @@ router.post("/", leaders, async (req, res, next) => {
     if (d.expiresAt && new Date(d.expiresAt) <= new Date()) return res.status(400).json({ error: "Expiry must be in the future" });
     const notice = await prisma.$transaction(async tx => {
       const created = await tx.schoolNotice.create({
-        data: { schoolId: req.user.schoolId, createdById: req.user.id, title: d.title, body: d.body, audience: d.audience, expiresAt: d.expiresAt ? new Date(d.expiresAt) : null },
+        data: { schoolId: req.user.schoolId, createdById: req.user.id, title: d.title, body: d.body, audience: d.audience, classStreamId: d.classStreamId || null, expiresAt: d.expiresAt ? new Date(d.expiresAt) : null },
         include: { createdBy: { select: { firstName: true, lastName: true } } }
       });
       await tx.auditLog.create({ data: { schoolId: req.user.schoolId, userId: req.user.id, action: "SCHOOL_NOTICE_PUBLISHED", entityType: "SchoolNotice", entityId: created.id, details: { audience: d.audience, title: d.title } } });
       return created;
     });
-    res.status(201).json({ message: "School notice published", notice: { ...notice, author: [notice.createdBy.firstName, notice.createdBy.lastName].join(" "), createdBy: undefined } });
+    res.status(201).json({ message: "School notice published", notice: { ...notice, author: [notice.createdBy.firstName, notice.createdBy.lastName].join(" "), classStream: notice.classStream ? { id: notice.classStream.id, label: notice.classStream.grade.name + (notice.classStream.name && notice.classStream.name !== "A" ? " · " + notice.classStream.name : "") } : null, createdBy: undefined } });
   } catch (e) { next(e); }
 });
 
