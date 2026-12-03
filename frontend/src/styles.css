@@ -169,3 +169,113 @@ input,select,textarea{max-width:100%}
 .auth-brand{flex-direction:column;align-items:center;gap:14px;margin-bottom:30px;text-align:center}.kicd-login-logo{display:block;width:104px;height:104px;object-fit:contain}.auth-school-brand{display:flex;flex-direction:column;align-items:center}.auth-school-brand strong{display:block;font:800 19px Manrope,sans-serif;letter-spacing:2px;color:#17334f}.auth-school-brand span{display:block;font-size:8px;letter-spacing:1.15px;color:#8497aa;margin-top:3px}.kicd-powered{margin:14px 0 0;text-align:center;color:#687f96;font-size:10px;line-height:1.5;font-weight:600}
 
 .learner-name-cell{display:flex;align-items:center;gap:9px}.learner-avatar{width:34px;height:40px;object-fit:cover;border-radius:5px;border:1px solid #dce4ec;background:#fff}.photo-admission{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start;margin:18px 0;padding:14px;border:1px solid #e3eaf1;border-radius:12px;background:#fafcfe}.photo-admission>label:first-child{display:grid;gap:8px;font-size:12px;font-weight:650}.admission-photo-preview img{width:76px;height:88px;object-fit:cover;border-radius:7px;border:1px solid #d8e1e9;background:#fff}.admission-photo-preview{display:grid;justify-items:center;gap:5px}.photo-consent{grid-column:1/-1;display:flex;align-items:flex-start;gap:8px;font-size:11px;color:#52677d}.photo-consent input{width:16px;height:16px;flex:0 0 auto}.photo-admission .muted{grid-column:1/-1}.report-identity{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}.report-student-photo{width:68px;height:78px;object-fit:cover;border:1px solid #d8e1e9;border-radius:5px;background:#fff}.kicd-print-footer{display:none}@media print{.kicd-print-footer{display:block!important;text-align:center;border-top:1px solid #ccd5df;margin-top:18px;padding-top:7px;font-size:9pt;color:#50647a!important}.report-student-photo{width:68px;height:78px;object-fit:cover}.photo-admission{display:none}}
+
+
+/* NDERE visual refresh — consistent colour, depth and motion without changing page structure */
+:root{
+  --nd-ink:#17324d;--nd-muted:#71839a;--nd-blue:#2868b2;--nd-cyan:#1c9ab5;
+  --nd-teal:#168b83;--nd-green:#319b70;--nd-violet:#7962bd;--nd-amber:#d69a32;
+  --nd-rose:#d96b83;--nd-line:#e5ebf3;--nd-surface:#fff;--nd-canvas:#f2f6fb;
+  --nd-shadow:0 10px 28px rgba(26,55,86,.07);
+}
+html{scroll-behavior:smooth}
+body{background:var(--nd-canvas);color:var(--nd-ink)}
+.main-area{background:radial-gradient(ellipse at 90% 0%,rgba(55,145,194,.075),transparent 32%),linear-gradient(180deg,#f5f8fc 0%,#eef3f9 100%)}
+.sidebar{background:linear-gradient(165deg,#102a47 0%,#153d5c 56%,#174c5a 100%);box-shadow:8px 0 30px rgba(13,37,61,.08)}
+.brand-mark{background:linear-gradient(145deg,#fff 0%,#dceeff 100%);box-shadow:0 5px 16px rgba(0,0,0,.12)}
+.sidebar .nav-link{position:relative;overflow:hidden;border:1px solid transparent;color:#c4d5e6}
+.sidebar .nav-link.active{background:linear-gradient(100deg,rgba(50,132,190,.35),rgba(27,151,147,.19));border-color:rgba(154,208,235,.16);box-shadow:inset 3px 0 #f1bd59,0 5px 16px rgba(0,0,0,.08)}
+.sidebar .nav-link.active svg{color:#ffd17b}
+.sidebar .nav-link:hover{background:rgba(255,255,255,.10);transform:translateX(3px)}
+.topbar{background:rgba(255,255,255,.88);backdrop-filter:blur(16px);box-shadow:0 3px 18px rgba(28,54,81,.035)}
+.breadcrumb strong{color:#245f91}
+.page-content{padding-top:30px}
+.welcome-row h1,.module-title-row h1{color:#163b5b}
+.eyebrow{color:#3988a7}
+.module-page{animation:ndPageIn .32s ease both}
+@keyframes ndPageIn{from{opacity:.72;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.panel,.module-form,.notice-card,.term-summary-card,.grade-card,.curriculum-group,.stat-card{
+  border-color:var(--nd-line);box-shadow:var(--nd-shadow);transition:box-shadow .22s ease,border-color .22s ease,transform .22s ease
+}
+.panel,.module-form{background:linear-gradient(155deg,#fff 0%,#fff 78%,#f9fbff 100%)}
+.panel:hover,.module-form:hover,.notice-card:hover,.term-summary-card:hover,.grade-card:hover{
+  border-color:#d3e1ef;box-shadow:0 14px 32px rgba(26,55,86,.095)
+}
+.section-heading h2,.panel-heading h2{color:#1d496d}
+.module-title-row h1{letter-spacing:-.04em}
+.module-title-row h1:after{content:"";display:block;width:44px;height:3px;margin-top:9px;border-radius:9px;background:linear-gradient(90deg,#2c82bd,#25a69a,#e3b04e)}
+.primary-action,.auth-submit{
+  border:0;background:linear-gradient(105deg,#1d568c 0%,#287db0 58%,#208d91 100%);
+  box-shadow:0 6px 15px rgba(35,105,157,.18);transition:transform .18s ease,box-shadow .18s ease,filter .18s ease
+}
+.primary-action:hover,.auth-submit:hover{transform:translateY(-1px);box-shadow:0 9px 20px rgba(35,105,157,.24);filter:saturate(1.08)}
+.secondary-action{border-color:#d6e2ee;background:linear-gradient(180deg,#fff,#f5f9fd);color:#315d80;transition:background .18s ease,border-color .18s ease,transform .18s ease}
+.secondary-action:hover{border-color:#9fc2df;background:#f0f7fd;transform:translateY(-1px)}
+.danger-action{transition:background .18s ease,transform .18s ease}
+.danger-action:hover{background:#ffeded;transform:translateY(-1px)}
+.form-grid label,.admission-steps label,.guardian-inline label{color:#355873}
+.form-grid input,.form-grid select,.form-grid textarea,.admission-steps input,.admission-steps select,.guardian-inline input,.notice-body-label textarea,.guardian-email-edit{
+  border-color:#dce6f0;background:#fbfdff;transition:border-color .18s ease,box-shadow .18s ease,background .18s ease
+}
+.form-grid input:focus,.form-grid select:focus,.form-grid textarea:focus,.notice-body-label textarea:focus,.guardian-email-edit:focus{
+  outline:0;border-color:#4a98bd;background:#fff;box-shadow:0 0 0 3px rgba(54,145,184,.13)
+}
+.learner-table th{background:linear-gradient(90deg,#eaf2fa,#eef7f7);color:#476984}
+.learner-table tbody tr{transition:background .16s ease}
+.learner-table tbody tr:hover{background:#f4f9fd}
+.status-pill{background:#e7f6ed;color:#23784f;border:1px solid #d0ecdc}
+.module-success{background:linear-gradient(100deg,#e7f7ed,#effaf5);border:1px solid #cfeada}
+.module-error{background:linear-gradient(100deg,#fff0ef,#fff7f5);border:1px solid #f3d7d3}
+.setup-banner{background:linear-gradient(100deg,#fff9eb,#fffdf7);border-color:#f0dfb9}
+.privacy-card{background:linear-gradient(110deg,#e8f7f0,#eff8f6);border:1px solid #d8eee4}
+.stats-grid .stat-card:nth-child(4n+1){border-top:3px solid #4289c4;background:linear-gradient(150deg,#fff,#f5faff)}
+.stats-grid .stat-card:nth-child(4n+2){border-top:3px solid #38a17b;background:linear-gradient(150deg,#fff,#f3fbf7)}
+.stats-grid .stat-card:nth-child(4n+3){border-top:3px solid #d5a047;background:linear-gradient(150deg,#fff,#fffaf1)}
+.stats-grid .stat-card:nth-child(4n+4){border-top:3px solid #8973c5;background:linear-gradient(150deg,#fff,#f8f6ff)}
+.stat-icon.blue{background:#e4f1fc;color:#2776b8}.stat-icon.green{background:#e3f6ed;color:#23845c}
+.stat-icon.gold{background:#fff2d9;color:#a8731f}.stat-icon.violet{background:#eeeafd;color:#6d58b1}
+.grade-card{background:linear-gradient(145deg,#fff,#f6faff);border-top:3px solid #5b9ac4}
+.grade-card:nth-child(3n+2){border-top-color:#4ba995;background:linear-gradient(145deg,#fff,#f3fbf8)}
+.grade-card:nth-child(3n){border-top-color:#c49a4d;background:linear-gradient(145deg,#fff,#fffbf3)}
+.grade-card strong{color:#20547c}
+.academic-hero{background:radial-gradient(circle at 85% 15%,rgba(76,185,177,.28),transparent 32%),linear-gradient(115deg,#123454,#205b78 68%,#187a79);position:relative;overflow:hidden}
+.academic-hero:after{content:"";position:absolute;width:210px;height:210px;border:1px solid rgba(255,255,255,.12);border-radius:50%;right:-65px;bottom:-125px;box-shadow:0 0 0 24px rgba(255,255,255,.035),0 0 0 50px rgba(255,255,255,.025);pointer-events:none}
+.curriculum-group{background:linear-gradient(145deg,#fff,#f8fbfe);border-top:3px solid #5b9ac4}
+.curriculum-group:nth-child(3n+2){border-top-color:#45a995}
+.curriculum-group:nth-child(3n){border-top-color:#c99a4b}
+.curriculum-tags span{background:#eaf3fb;border-color:#dceaf5;color:#315e7e}
+.curriculum-group:nth-child(3n+2) .curriculum-tags span{background:#e9f6f2;border-color:#d6ece5;color:#277467}
+.curriculum-group:nth-child(3n) .curriculum-tags span{background:#fff5e5;border-color:#f1e4ca;color:#87632b}
+.hub-tabs{background:linear-gradient(100deg,#e6eef7,#e8f4f3);border:1px solid #dce7f0}
+.hub-tabs button{transition:background .18s ease,color .18s ease,box-shadow .18s ease}
+.hub-tabs button.selected{background:#fff;color:#1e5b83;box-shadow:0 3px 10px rgba(28,65,94,.11)}
+.notice-card{background:linear-gradient(145deg,#fff,#fbfdff);border-left:4px solid #4b91bd}
+.notice-card:nth-child(3n+2){border-left-color:#38a18a}
+.notice-card:nth-child(3n){border-left-color:#d3a04d}
+.notice-card h3{color:#1c496c}
+.guardian-child.selected{background:linear-gradient(100deg,#e8f2fc,#e9f7f4);border-color:#cfe2ef}
+.guardian-avatar{background:linear-gradient(145deg,#dceeff,#e0f5ef);color:#245c7c}
+.guardian-metrics>div:nth-child(3n+1){background:#edf5fc}
+.guardian-metrics>div:nth-child(3n+2){background:#edf8f4}
+.guardian-metrics>div:nth-child(3n){background:#fff6e8}
+.system-pill{background:#e6f2fa;color:#245d83;border:1px solid #d5e7f4}
+.progress-label{background:#edf3f8;color:#52728d}
+.quick-action{transition:color .18s ease,background .18s ease;padding-left:8px;padding-right:8px;border-radius:8px}
+.quick-action:hover{background:#f2f8fc;color:#1f6793}
+.auth-screen{background:radial-gradient(circle at 15% 15%,rgba(64,143,190,.18),transparent 36%),radial-gradient(circle at 85% 85%,rgba(49,157,132,.13),transparent 34%),#f2f6fb}
+.auth-card{box-shadow:0 24px 70px rgba(21,57,87,.12);border-color:#dce7f0}
+.auth-card h1{color:#1a4e70}
+.kicd-powered{color:#47758d}
+:where(button,a,.nav-link,.guardian-child,.quick-action){-webkit-tap-highlight-color:transparent}
+@media(max-width:760px){
+  .sidebar{background:linear-gradient(165deg,#102a47,#174c5a)}
+  .page-content{padding-top:20px}
+  .module-page{gap:15px}
+  .panel,.module-form{border-radius:14px}
+  .academic-hero{border-radius:15px;padding:20px}
+}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .module-page{animation:none}
+  .panel,.module-form,.notice-card,.term-summary-card,.grade-card,.primary-action,.secondary-action,.nav-link{transition:none}
+}
