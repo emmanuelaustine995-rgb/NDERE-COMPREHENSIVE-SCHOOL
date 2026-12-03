@@ -14,10 +14,13 @@ export async function sendBrevoEmail({ to, name, subject, textContent, htmlConte
     }),
     signal: AbortSignal.timeout(15000)
   });
-  const payload = await response.json().catch(() => ({}));
+  const raw = await response.text();
+  let payload = {};
+  try { payload = raw ? JSON.parse(raw) : {}; } catch { payload = { message: raw.slice(0, 300) }; }
   if (!response.ok) {
-    console.error("[email] Brevo delivery failed with HTTP", response.status);
-    throw new Error("Brevo could not accept the invitation email");
+    const detail = String(payload?.message || payload?.code || "request rejected").slice(0, 220);
+    console.error("[email] Brevo delivery failed:", response.status, detail);
+    throw new Error(`Brevo HTTP ${response.status}: ${detail}`);
   }
   return { messageId: payload.messageId || null };
 }
