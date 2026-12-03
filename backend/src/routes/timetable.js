@@ -3,8 +3,8 @@ import {PrismaClient,UserRole} from "@prisma/client";
 import {z} from "zod";
 import {requireAuth,allowRoles} from "../middleware/auth.js";
 const router=Router(),prisma=new PrismaClient();router.use(requireAuth);
-const managers=allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER);
-const teaching=allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.CLASS_TEACHER,UserRole.TEACHER);
+const managers=allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.HOD);
+const teaching=allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.HOD,UserRole.CLASS_TEACHER,UserRole.TEACHER);
 router.get("/",teaching,async(req,res,next)=>{try{
  const {classStreamId,academicYearId}=req.query;
  const where={classStream:{grade:{schoolId:req.user.schoolId}}};
