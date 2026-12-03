@@ -21,7 +21,9 @@ async function postJson(url, token, body) {
   let payload = {};
   try { payload = raw ? JSON.parse(raw) : {}; } catch { payload = { message: raw.slice(0, 300) }; }
   const rejected = payload?.success === false || payload?.status === false ||
-    (payload?.responseCode && !["0200", "200", "0"].includes(String(payload.responseCode)));
+    (payload?.responseCode && !["0200", "200", "0"].includes(String(payload.responseCode))) ||
+    (Array.isArray(payload?.failed_recipients) && payload.failed_recipients.length > 0) ||
+    (Array.isArray(payload?.invalid_recipients) && payload.invalid_recipients.length > 0);
   if (!response.ok || rejected) {
     const detail = String(payload?.message || payload?.error || payload?.responseMessage || payload?.responseCode || "request rejected").slice(0, 180);
     throw new Error(`Provider HTTP ${response.status}: ${detail}`);
@@ -38,40 +40,59 @@ export async function sendSchoolNotification(phone, message) {
   const recipient = normalizeKenyanPhone(phone);
   if (!recipient || !message) return { skipped: true, reason: "invalid_recipient_or_message" };
 
-  const jobs = [];
   const smsToken = process.env.TALKSASA_API_KEY;
   const smsUrl = process.env.TALKSASA_API_URL || TALK_SASA_DEFAULT_URL;
   const smsSender = process.env.TALKSASA_SENDER_ID;
-  if (smsToken && smsSender) {
-    const legacyTalkSasa = smsUrl.includes("/api/v3/sms/send");
-    const smsBody = legacyTalkSasa
-      ? { message: String(message).slice(0, 4000), recipient, sender_id: smsSender, type: "plain" }
-      : { message: String(message).slice(0, 4000), to: recipient, sender_id: smsSender };
-    jobs.push(postJson(smsUrl, smsToken, smsBody).then(payload => ({
-      channel: "sms", ok: true, messageId: payload?.messageId || payload?.message_id || null
-    })));
-  }
-
   const whatsappToken = process.env.FLARESEND_API_KEY;
   const whatsappBaseUrl = process.env.FLARESEND_BASE_URL || "https://api.flaresend.com";
   const whatsappUrl = process.env.FLARESEND_SEND_URL || ((whatsappBaseUrl.endsWith("/") ? whatsappBaseUrl.slice(0, -1) : whatsappBaseUrl) + "/send-message");
-  if (whatsappToken) {
-    jobs.push(postJson(whatsappUrl, whatsappToken, {
-      recipients: [recipient],
-      type: "text",
-      text: String(message).slice(0, 4000)
-    }).then(() => ({ channel: "whatsapp", ok: true })));
-  }
 
-  if (!jobs.length) return { skipped: true, reason: "no_provider_credentials_configured" };
-  const settled = await Promise.allSettled(jobs);
-  const results = settled.map((item, index) => {
-    if (item.status === "fulfilled") return item.value;
-    const channel = jobs.length === 2 ? (index === 0 ? "sms" : "whatsapp") : (smsToken && smsSender ? "sms" : "whatsapp");
-    const reason = String(item.reason?.message || "provider error").replace(/(?:Bearer\s+)[A-Za-z0-9._-]+/gi, "Bearer [redacted]").slice(0, 220);
-    console.error(`[notifications] ${channel} delivery failed: ${reason}`);
-    return { channel, ok: false, error: reason };
-  });
+  const tasks = [
+    {
+      channel: "sms",
+      configured: Boolean(smsToken && smsSender),
+      missing: "TalkSasa API key or sender ID is missing",
+      send: async () => {
+        const legacyTalkSasa = smsUrl.includes("/api/v3/sms/send");
+        const smsBody = legacyTalkSasa
+          ? { message: String(message).slice(0, 4000), recipient, sender_id: smsSender, type: "plain" }
+          : { message: String(message).slice(0, 4000), to: recipient, sender_id: smsSender };
+        const payload = await postJson(smsUrl, smsToken, smsBody);
+        return { channel: "sms", ok: true, messageId: payload?.messageId || payload?.message_id || null };
+      }
+    },
+    {
+      channel: "whatsapp",
+      configured: Boolean(whatsappToken),
+      missing: "FlareSend API key is missing",
+      send: async () => {
+        const payload = await postJson(whatsappUrl, whatsappToken, {
+          recipients: [recipient],
+          type: "text",
+          text: String(message).slice(0, 4000)
+        });
+        return {
+          channel: "whatsapp",
+          ok: true,
+          messageId: payload?.messageId || payload?.message_id || null
+        };
+      }
+    }
+  ];
+
+  const results = await Promise.all(tasks.map(async task => {
+    if (!task.configured) return { channel: task.channel, ok: false, skipped: true, error: task.missing };
+    try {
+      return await task.send();
+    } catch (error) {
+      const reason = String(error?.message || "provider error")
+        .replace(/(?:Bearer\\s+)[A-Za-z0-9._-]+/gi, "Bearer [redacted]")
+        .slice(0, 220);
+      console.error(`[notifications] ${task.channel} delivery failed: ${reason}`);
+      return { channel: task.channel, ok: false, error: reason };
+    }
+  }));
+
   return { recipient, results };
 }
 
