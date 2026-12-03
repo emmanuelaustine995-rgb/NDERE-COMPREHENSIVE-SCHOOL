@@ -4,7 +4,7 @@ export async function sendBrevoEmail({ to, name, subject, textContent, htmlConte
   const apiKey = process.env.BREVO_API_KEY;
   const senderEmail = process.env.BREVO_SENDER_EMAIL;
   if (!apiKey || !senderEmail) throw new Error("Brevo email is not configured");
-  const base = (process.env.BREVO_API_URL || "https://api.brevo.com/v3").replace(/\\/$/, "");
+  const base = (process.env.BREVO_API_URL || "https://api.brevo.com/v3").replace(/\/$/, "");
   const response = await fetch(process.env.BREVO_SEND_URL || (base + "/smtp/email"), {
     method: "POST",
     headers: { "api-key": apiKey, "Content-Type": "application/json", Accept: "application/json" },
