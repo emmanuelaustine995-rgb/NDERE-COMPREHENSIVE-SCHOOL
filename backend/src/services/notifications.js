@@ -46,7 +46,8 @@ export async function sendSchoolNotification(phone, message) {
   }
 
   const whatsappToken = process.env.FLARESEND_API_KEY;
-  const whatsappUrl = process.env.FLARESEND_SEND_URL || FLARE_SEND_DEFAULT_URL;
+  const whatsappBaseUrl = process.env.FLARESEND_BASE_URL || "https://api.flaresend.com";
+  const whatsappUrl = process.env.FLARESEND_SEND_URL || (whatsappBaseUrl.replace(/\\/+$/, "") + "/send-message");
   if (whatsappToken) {
     jobs.push(postJson(whatsappUrl, whatsappToken, {
       recipients: [recipient],
