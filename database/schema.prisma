@@ -117,6 +117,7 @@ model User {
   receivedPayments Payment[]     @relation("PaymentReceiver")
   createdNotices SchoolNotice[]  @relation("NoticeAuthor")
   staffActivationTokens StaffActivationToken[]
+  passwordResetTokens PasswordResetToken[]
 
   @@index([schoolId, role])
   @@index([guardianId])
@@ -543,4 +544,17 @@ model StudentLeadership {
 
   @@unique([studentId, academicYearId, position])
   @@index([schoolId, academicYearId, isActive])
+}
+
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
 }
