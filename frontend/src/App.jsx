@@ -335,11 +335,13 @@ function GuardiansPage({token}){
 
 function NoticesPage({token,user}) {
  const [notices,setNotices]=useState([]),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState("");
- const [form,setForm]=useState({title:"",body:"",audience:"ALL",classStreamId:"",expiresAt:""});\n const [grades,setGrades]=useState([]);
- const manager=["HEADTEACHER","DEPUTY_HEADTEACHER"].includes(user?.role);
+ const [form,setForm]=useState({title:"",body:"",audience:"ALL",classStreamId:"",expiresAt:""});
+ const [grades,setGrades]=useState([]);
+ const manager=["HEADTEACHER","DEPUTY_HEADTEACHER","HOD"].includes(user?.role);
  const headers={Authorization:`Bearer ${token}`};
  async function load(){setLoading(true);setError("");try{const r=await fetch(API_BASE+"/api/notices",{headers});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not load school notices");setNotices(d.notices||[]);}catch(e){setError(e.message);}finally{setLoading(false);}}
- useEffect(()=>{load();},[token]);
+ useEffect(()=>{load();fetch(API_BASE+"/api/academics/grades",{headers}).then(async r=>{const d=await r.json();if(r.ok)setGrades(d.grades||[]);}).catch(()=>{});},[token]);
+ const classOptions=grades.flatMap(g=>(g.streams||[]).map(s=>({id:s.id,label:(g.streams||[]).length>1?`${g.name} · ${s.name}`:g.name})));
  async function publish(e){e.preventDefault();setBusy(true);setError("");setMessage("");try{const payload={...form,classStreamId:form.classStreamId||undefined,expiresAt:form.expiresAt?new Date(form.expiresAt).toISOString():undefined};const r=await fetch(API_BASE+"/api/notices",{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not publish notice");setMessage(d.message);setForm({title:"",body:"",audience:"ALL",classStreamId:"",expiresAt:""});await load();}catch(e){setError(e.message);}finally{setBusy(false);}}
  async function remove(id){if(!window.confirm("Delete this notice for everyone?"))return;setBusy(true);setError("");try{const r=await fetch(API_BASE+`/api/notices/${id}`,{method:"DELETE",headers});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not delete notice");setMessage(d.message);await load();}catch(e){setError(e.message);}finally{setBusy(false);}}
  const audienceLabel={ALL:"Everyone",STAFF:"School staff",FAMILIES:"Parents & guardians",LEADERS:"School leadership"};
