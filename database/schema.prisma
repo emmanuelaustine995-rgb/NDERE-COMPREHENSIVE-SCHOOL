@@ -196,6 +196,7 @@ model ClassStream {
   classTeacherAssignments ClassTeacherAssignment[]
   timetableEntries TimetableEntry[]
   termReports LearnerReport[]
+  notices SchoolNotice[]
 
   @@unique([gradeId, name])
 }
