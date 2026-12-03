@@ -19,6 +19,8 @@ import teachingRoutes from "./routes/teaching.js";
 import reportRoutes from "./routes/reports.js";
 
 const app = express();
+// Render terminates TLS at its proxy; trust its single forwarding hop for rate-limit IPs.
+app.set("trust proxy", 1);
 const prisma = new PrismaClient();
 const port = Number(process.env.PORT || 4000);
 const allowedOrigins = (process.env.FRONTEND_ORIGIN || "http://localhost:5173").split(",").map(v => v.trim());
