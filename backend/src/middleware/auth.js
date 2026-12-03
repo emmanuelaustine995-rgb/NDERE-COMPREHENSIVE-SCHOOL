@@ -13,9 +13,13 @@ export function requireAuth(req, res, next) {
   }
 }
 
+const FULL_ACCESS_ROLES = new Set(["HEADTEACHER", "DEPUTY_HEADTEACHER", "HOD"]);
+
 export function allowRoles(...roles) {
   return (req, res, next) => {
-    if (!req.user || !roles.includes(req.user.role)) return res.status(403).json({ error: "You are not authorised to perform this action" });
+    if (!req.user || (!FULL_ACCESS_ROLES.has(req.user.role) && !roles.includes(req.user.role))) {
+      return res.status(403).json({ error: "You are not authorised to perform this action" });
+    }
     next();
   };
 }
