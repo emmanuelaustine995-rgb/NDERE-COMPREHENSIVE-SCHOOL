@@ -1,7 +1,7 @@
 const RELIGION = ["Christian Religious Education", "Islamic Religious Education", "Hindu Religious Education"];
 const LANGUAGES = ["Indigenous Language"];
 const FOREIGN_LANGUAGES = ["Arabic", "Mandarin", "French", "German"];
-const PREPRIMARY = ["Language Activities", "Mathematical Activities", "Environmental Activities", "Psychomotor and Creative Activities", "Religious Education Activities"];
+const PREPRIMARY = ["Language Activities", "Mathematics Activities", "Creative Arts", "Environmental Activities", "Religious Education Activities"];
 const LOWER = ["English", "Kiswahili", "Mathematical Activities", "Environmental Activities", "Creative Activities", ...LANGUAGES];
 const UPPER = ["English", "Kiswahili", "Mathematics", "Agriculture & Nutrition", "Social Studies", "Creative Activities", "Science & Technology", ...LANGUAGES, ...FOREIGN_LANGUAGES];
 const JUNIOR = ["Agriculture", "Pre-Technical Studies", "Creative Arts and Sports", "Integrated Science", "Social Studies", "Mathematics", "English", "Kiswahili", ...LANGUAGES, ...FOREIGN_LANGUAGES];
