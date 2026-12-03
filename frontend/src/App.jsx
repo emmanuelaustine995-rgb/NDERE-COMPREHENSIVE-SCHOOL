@@ -41,7 +41,7 @@ function SignIn({ onSignedIn }) {
  }
  const activation=Boolean(inviteToken);
  return <div className="auth-screen"><form className="auth-card" onSubmit={setupMode?bootstrap:submit}>
-  <div className="auth-brand"><img className="kicd-login-logo" src="https://orangebook.kec.ac.ke/themes/claro_sub/img/logo.png" alt="Kenya Institute of Curriculum Development (KICD) logo" /><div className="auth-school-brand"><strong>NDERE</strong><span>COMPREHENSIVE SCHOOL</span></div></div>
+  <div className="auth-brand"><div className="ministry-identity"><img className="ministry-emblem" src="https://commons.wikimedia.org/wiki/Special:FilePath/Coat_of_arms_of_Kenya_(Official).svg" alt="Coat of arms of the Republic of Kenya" /><div className="ministry-wordmark"><span>REPUBLIC OF KENYA</span><strong>MINISTRY OF EDUCATION</strong><small>EDUCATION • EQUITY • EXCELLENCE</small></div></div><div className="auth-brand-divider"></div><div className="auth-school-brand"><strong>NDERE</strong><span>COMPREHENSIVE SCHOOL</span><small>SECURE SCHOOL PORTAL</small></div></div>
   <p className="eyebrow">{staffInviteToken?"STAFF ACCOUNT ACTIVATION":guardianInviteToken?"GUARDIAN ACCOUNT ACTIVATION":setupMode?"FIRST-TIME SCHOOL SETUP":"SECURE SCHOOL WORKSPACE"}</p>
   <h1>{staffInviteToken?"Activate your staff account":guardianInviteToken?"Activate your family portal":setupMode?"Create school administrator":"Welcome back"}</h1>
   <p className="auth-muted">{staffInviteToken?"Create your private password to activate your school staff account.":guardianInviteToken?"Create a private password to access your linked learner records.":setupMode?"Create the first authorised school administrator. This one-time setup requires the private bootstrap secret configured by the school owner.":"Sign in with your NDERE username or registered email address."}</p>
@@ -63,7 +63,7 @@ function SignIn({ onSignedIn }) {
   <button className="auth-submit" disabled={busy}>{busy?"Please wait…":setupMode?"Create administrator":staffInviteToken?"Activate staff account":guardianInviteToken?"Activate guardian account":"Sign in securely"}</button>
   {!activation&&<button type="button" className="secondary-action" disabled={busy} onClick={()=>{setError("");setNotice("");setSetupMode(!setupMode);}}>{setupMode?"Back to sign in":"First-time school setup"}</button>}
   <p className="auth-foot"><ShieldCheck size={15}/> {setupMode?"One-time setup. Only the first administrator can be created.":"Access is restricted to authorised school users."}</p>
-   <p className="kicd-powered">Powered by Kenya Institute of Curriculum Development @2026</p>
+   <p className="kicd-powered">Competency-Based Education • Kenya</p>
  </form></div>;
 }
 function StudentsPage({token,user}) {
