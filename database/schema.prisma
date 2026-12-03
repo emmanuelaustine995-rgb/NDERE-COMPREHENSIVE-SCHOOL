@@ -97,6 +97,7 @@ model User {
   id             String          @id @default(cuid())
   schoolId       String
   email          String?         @unique
+  username       String?         @unique
   phone          String?         @unique
   passwordHash   String
   firstName      String
@@ -114,6 +115,7 @@ model User {
   createdAssessments Assessment[] @relation("AssessmentCreator")
   receivedPayments Payment[]     @relation("PaymentReceiver")
   createdNotices SchoolNotice[]  @relation("NoticeAuthor")
+  staffActivationTokens StaffActivationToken[]
 
   @@index([schoolId, role])
   @@index([guardianId])
@@ -500,4 +502,16 @@ model SchoolNotice {
   @@index([schoolId, classStreamId, publishedAt])
   @@index([schoolId, publishedAt])
   @@index([schoolId, audience, expiresAt])
+}
+
+model StaffActivationToken {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
 }
