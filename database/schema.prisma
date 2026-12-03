@@ -81,6 +81,7 @@ model School {
   guardianInvites GuardianInvite[]
   notices       SchoolNotice[]
   admissionSequences AdmissionSequence[]
+  studentLeaders StudentLeadership[]
 }
 
 model AdmissionSequence {
