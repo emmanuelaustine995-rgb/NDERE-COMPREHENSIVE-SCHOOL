@@ -4,7 +4,7 @@ import { LayoutDashboard, Users, GraduationCap, Wallet, ClipboardCheck, Calendar
 const nav = [
   ["Overview",LayoutDashboard],["Learners",Users],["Learning",GraduationCap],["Workspace",Settings],
   ["Attendance",ClipboardCheck],["Finance",Wallet],
-  ["Teaching",UserRound],["Reports",BarChart3],["My Class",Users],["My Children",Users]
+  ["Teaching",UserRound],["Notice",Bell],["Reports",BarChart3],["My Class",Users],["My Children",Users]
 ];
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:4000";
@@ -335,12 +335,12 @@ function GuardiansPage({token}){
 
 function NoticesPage({token,user}) {
  const [notices,setNotices]=useState([]),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState("");
- const [form,setForm]=useState({title:"",body:"",audience:"ALL",expiresAt:""});
+ const [form,setForm]=useState({title:"",body:"",audience:"ALL",classStreamId:"",expiresAt:""});\n const [grades,setGrades]=useState([]);
  const manager=["HEADTEACHER","DEPUTY_HEADTEACHER"].includes(user?.role);
  const headers={Authorization:`Bearer ${token}`};
  async function load(){setLoading(true);setError("");try{const r=await fetch(API_BASE+"/api/notices",{headers});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not load school notices");setNotices(d.notices||[]);}catch(e){setError(e.message);}finally{setLoading(false);}}
  useEffect(()=>{load();},[token]);
- async function publish(e){e.preventDefault();setBusy(true);setError("");setMessage("");try{const payload={...form,expiresAt:form.expiresAt?new Date(form.expiresAt).toISOString():undefined};const r=await fetch(API_BASE+"/api/notices",{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not publish notice");setMessage(d.message);setForm({title:"",body:"",audience:"ALL",expiresAt:""});await load();}catch(e){setError(e.message);}finally{setBusy(false);}}
+ async function publish(e){e.preventDefault();setBusy(true);setError("");setMessage("");try{const payload={...form,classStreamId:form.classStreamId||undefined,expiresAt:form.expiresAt?new Date(form.expiresAt).toISOString():undefined};const r=await fetch(API_BASE+"/api/notices",{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not publish notice");setMessage(d.message);setForm({title:"",body:"",audience:"ALL",classStreamId:"",expiresAt:""});await load();}catch(e){setError(e.message);}finally{setBusy(false);}}
  async function remove(id){if(!window.confirm("Delete this notice for everyone?"))return;setBusy(true);setError("");try{const r=await fetch(API_BASE+`/api/notices/${id}`,{method:"DELETE",headers});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not delete notice");setMessage(d.message);await load();}catch(e){setError(e.message);}finally{setBusy(false);}}
  const audienceLabel={ALL:"Everyone",STAFF:"School staff",FAMILIES:"Parents & guardians",LEADERS:"School leadership"};
  const date=v=>new Date(v).toLocaleString("en-KE",{dateStyle:"medium",timeStyle:"short"});
@@ -348,12 +348,12 @@ function NoticesPage({token,user}) {
   <div className="module-title-row"><div><p className="eyebrow">SCHOOL COMMUNICATION</p><h1>Notices & announcements</h1><p className="muted">Official school updates for authorised members of the NDERE community.</p></div></div>
   {message&&<div className="module-success">{message}</div>}{error&&<div className="module-error" role="alert">{error}</div>}
   {manager&&<form className="module-form" onSubmit={publish}><div className="panel-heading"><div><h2>Publish a notice</h2><p>Choose who should receive this announcement.</p></div></div>
-   <div className="form-grid"><label>Notice title *<input required minLength="3" maxLength="140" value={form.title} onChange={e=>setForm({...form,title:e.target.value})} placeholder="e.g. Opening date announcement"/></label><label>Audience<select value={form.audience} onChange={e=>setForm({...form,audience:e.target.value})}><option value="ALL">Everyone</option><option value="STAFF">School staff</option><option value="FAMILIES">Parents & guardians</option><option value="LEADERS">School leadership</option></select></label><label>Expiry (optional)<input type="datetime-local" value={form.expiresAt} onChange={e=>setForm({...form,expiresAt:e.target.value})}/></label></div>
+   <div className="form-grid"><label>Notice title *<input required minLength="3" maxLength="140" value={form.title} onChange={e=>setForm({...form,title:e.target.value})} placeholder="e.g. Opening date announcement"/></label><label>Audience<select value={form.audience} onChange={e=>setForm({...form,audience:e.target.value})}><option value="ALL">Everyone</option><option value="STAFF">School staff</option><option value="FAMILIES">Parents & guardians</option><option value="LEADERS">School leadership</option></select></label><label>Class / audience<select value={form.classStreamId} onChange={e=>setForm({...form,classStreamId:e.target.value})}><option value="">All classes (school-wide)</option>{classOptions.map(c=><option key={c.id} value={c.id}>{c.label}</option>)}</select></label><label>Expiry (optional)<input type="datetime-local" value={form.expiresAt} onChange={e=>setForm({...form,expiresAt:e.target.value})}/></label></div>
    <label className="notice-body-label">Message *<textarea required minLength="5" maxLength="5000" rows="5" value={form.body} onChange={e=>setForm({...form,body:e.target.value})} placeholder="Write the official school announcement…"/></label>
    <div className="form-actions"><button className="primary-action" disabled={busy}>{busy?"Publishing…":"Publish notice"}</button></div>
   </form>}
   <section className="panel"><div className="panel-heading"><div><h2>Latest school notices</h2><p>{notices.length} active announcement{notices.length===1?"":"s"}</p></div><button className="secondary-action" onClick={load}>Refresh</button></div>
-   {loading?<p className="empty-state">Loading notices…</p>:notices.length===0?<p className="empty-state">There are no active notices at the moment.</p>:<div className="notice-list">{notices.map(n=><article className="notice-card" key={n.id}><div className="notice-meta"><span className="status-pill">{audienceLabel[n.audience]||n.audience}</span><time>{date(n.publishedAt)}</time></div><h3>{n.title}</h3><p>{n.body}</p><div className="notice-footer"><span>Published by {n.author||"School office"}</span>{manager&&<button className="text-action danger-text" disabled={busy} onClick={()=>remove(n.id)}>Delete notice</button>}</div></article>)}</div>}
+   {loading?<p className="empty-state">Loading notices…</p>:notices.length===0?<p className="empty-state">There are no active notices at the moment.</p>:<div className="notice-list">{notices.map(n=><article className="notice-card" key={n.id}><div className="notice-meta"><span className="status-pill">{n.classStream?.label||"All classes"} · {audienceLabel[n.audience]||n.audience}</span><time>{date(n.publishedAt)}</time></div><h3>{n.title}</h3><p>{n.body}</p><div className="notice-footer"><span>Published by {n.author||"School office"}</span>{manager&&<button className="text-action danger-text" disabled={busy} onClick={()=>remove(n.id)}>Delete notice</button>}</div></article>)}</div>}
   </section>
   <div className="privacy-card"><ShieldCheck size={19}/><div><strong>Official communication</strong><p>Notices are scoped to this school. Parent accounts only receive announcements addressed to families or everyone.</p></div></div>
  </div>;
@@ -426,12 +426,12 @@ function LearningHubPage({token,user}) {
 function TeachingHubPage({token,user}) {
  const [tab,setTab]=useState("Staff");
  const leaders=["HEADTEACHER","DEPUTY_HEADTEACHER"].includes(user?.role);
- const tabs=leaders?["Staff","Class & subject allocation","Timetable","Notices","Guardians","Audit"]:["My timetable","Notices"];
+ const tabs=leaders?["Staff","Class & subject allocation","Timetable","Guardians","Audit"]:["My timetable"];
  return <div className="module-page teaching-hub"><div className="hub-tabs">{tabs.map(x=><button key={x} className={tab===x?"selected":""} onClick={()=>setTab(x)}>{x}</button>)}</div>
  {tab==="Staff"&&<StaffPage token={token} user={user}/>}
  {tab==="Class & subject allocation"&&<TeachingAssignmentsPage token={token}/>}
  {(tab==="Timetable"||tab==="My timetable")&&<TimetablePage token={token} user={user}/>}
- {tab==="Notices"&&<NoticesPage token={token} user={user}/>}
+
  {tab==="Guardians"&&<GuardiansPage token={token}/>}
  {tab==="Audit"&&<AuditHistoryPage token={token}/>}
  </div>;
@@ -474,11 +474,11 @@ export default function App(){
   <aside className={`sidebar ${menuOpen?"sidebar-open":""}`}>
    <div className="brand"><div className="brand-mark"><School size={25}/></div><div><strong>NDERE</strong><span>COMPREHENSIVE SCHOOL</span></div></div>
    <div className="school-switch"><i/>Public School<ChevronDown size={15}/></div>
-   <nav>{nav.filter(([label])=>({HEADTEACHER:["Overview","Learners","Learning","Attendance","Finance","Teaching","Reports"],DEPUTY_HEADTEACHER:["Overview","Learners","Learning","Attendance","Finance","Teaching","Reports"],HOD:["Learners","Learning","Reports"],BURSAR:["Overview","Finance","Reports"],TEACHER:["My Class","Learning","Attendance","Reports","Teaching"],CLASS_TEACHER:["My Class","Learning","Attendance","Reports","Teaching"],PARENT:["My Children"],LIBRARIAN:["Workspace"],STOREKEEPER:["Workspace"],STUDENT:["Workspace"]}[user.role]||[]).includes(label)).map(([label,Icon,section])=><div key={label}>{section&&<p className="nav-section">{section}</p>}<button className={`nav-link ${active===label?"active":""}`} onClick={()=>{setActive(label);setMenuOpen(false)}}><Icon size={18}/><span>{label}</span></button></div>)}</nav>
+   <nav>{nav.filter(([label])=>({HEADTEACHER:["Overview","Learners","Learning","Attendance","Finance","Teaching","Notice","Reports"],DEPUTY_HEADTEACHER:["Overview","Learners","Learning","Attendance","Finance","Teaching","Reports"],HOD:["Learners","Learning","Notice","Reports"],BURSAR:["Overview","Finance","Reports"],TEACHER:["My Class","Learning","Attendance","Reports","Teaching","Notice"],CLASS_TEACHER:["My Class","Learning","Attendance","Reports","Teaching"],PARENT:["My Children","Notice"],LIBRARIAN:["Workspace"],STOREKEEPER:["Workspace"],STUDENT:["Workspace"]}[user.role]||[]).includes(label)).map(([label,Icon,section])=><div key={label}>{section&&<p className="nav-section">{section}</p>}<button className={`nav-link ${active===label?"active":""}`} onClick={()=>{setActive(label);setMenuOpen(false)}}><Icon size={18}/><span>{label}</span></button></div>)}</nav>
    <div className="sidebar-bottom"><div className="secure-note"><ShieldCheck size={17}/>Secure school workspace</div><button className="profile-mini profile-button" onClick={signOut} title="Sign out"><div className="avatar">{user.firstName?.[0]||"A"}</div><div><strong>{user.firstName} {user.lastName}</strong><span>{user.role?.replaceAll("_"," ")}</span></div><span className="signout-label">Sign out</span></button></div>
   </aside>
   <main className="main-area"><header className="topbar"><button className="icon-button mobile-menu" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Toggle navigation"><Menu/></button><div className="breadcrumb">School workspace <span>/</span><strong>{active}</strong></div><div className="top-actions"><div className="top-avatar" title={user.firstName+" "+user.lastName}>{user.firstName?.[0]||"A"}</div></div></header>
-   <div className="page-content">{active==="Workspace" ? <WorkspaceNotice user={user}/> : active==="My Children" && user.role==="PARENT" ? <GuardianPortal token={session} user={user}/> : active==="Learners" ? <StudentsPage token={session} user={user}/> : active==="Learning" ? <LearningHubPage token={session} user={user}/> : active==="Teaching" ? <TeachingHubPage token={session} user={user}/> : active==="My Class" && user.role==="CLASS_TEACHER" ? <ClassTeacherDeskPage token={session} user={user} onNavigate={setActive}/> : active==="My Class" ? <TeacherDeskPage token={session} user={user} onNavigate={setActive}/> : active==="Attendance" ? <AttendancePage token={session} user={user}/> : active==="Finance" ? <FinancePage token={session} user={user}/> : active==="Reports" ? <ReportsPage token={session}/> : <DashboardPage token={session} user={user} onNavigate={setActive}/>}
+   <div className="page-content">{active==="Workspace" ? <WorkspaceNotice user={user}/> : active==="My Children" && user.role==="PARENT" ? <GuardianPortal token={session} user={user}/> : active==="Learners" ? <StudentsPage token={session} user={user}/> : active==="Learning" ? <LearningHubPage token={session} user={user}/> : active==="Teaching" ? <TeachingHubPage token={session} user={user}/> : active==="Notice" ? <NoticesPage token={session} user={user}/> : active==="My Class" && user.role==="CLASS_TEACHER" ? <ClassTeacherDeskPage token={session} user={user} onNavigate={setActive}/> : active==="My Class" ? <TeacherDeskPage token={session} user={user} onNavigate={setActive}/> : active==="Attendance" ? <AttendancePage token={session} user={user}/> : active==="Finance" ? <FinancePage token={session} user={user}/> : active==="Reports" ? <ReportsPage token={session}/> : <DashboardPage token={session} user={user} onNavigate={setActive}/>}
    </div>
   </main>
  </div>
