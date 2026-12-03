@@ -62,7 +62,7 @@ router.post("/bootstrap", async (req, res, next) => {
 const guardianInviteLimit = rateLimit({ windowMs: 60 * 60 * 1000, limit: 8, standardHeaders: "draft-7", legacyHeaders: false });
 router.post("/guardian-invitations", requireAuth, async (req,res,next)=>{
  try {
-  if (![UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER].includes(req.user.role)) return res.status(403).json({error:"Only the headteacher or deputy headteacher can invite a guardian"});
+  if (![UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.HOD].includes(req.user.role)) return res.status(403).json({error:"Only school administrators can invite a guardian"});
   const parsed=z.object({guardianId:z.string().min(1)}).safeParse(req.body);
   if(!parsed.success)return res.status(400).json({error:"Select a valid guardian record"});
   const guardian=await prisma.guardian.findFirst({where:{id:parsed.data.guardianId,students:{some:{student:{schoolId:req.user.schoolId}}}},include:{user:{select:{id:true}}}});
