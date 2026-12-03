@@ -8,7 +8,7 @@
     "start": "node src/server.js",
     "db:generate": "prisma generate --schema ../database/schema.prisma",
     "db:validate": "prisma validate --schema ../database/schema.prisma",
-    "db:push": "prisma db execute --schema ../database/schema.prisma --file ../database/migrations/20261203_staff_activation.sql && prisma db execute --schema ../database/schema.prisma --file ../database/migrations/20261203_student_leadership.sql && prisma db push --schema ../database/schema.prisma",
+    "db:push": "prisma db execute --schema ../database/schema.prisma --file ../database/migrations/20261203_staff_activation.sql && prisma db execute --schema ../database/schema.prisma --file ../database/migrations/20261203_student_leadership.sql && prisma db execute --schema ../database/schema.prisma --file ../database/migrations/20261203_cbc_report_details.sql && prisma db push --schema ../database/schema.prisma",
     "prestart": "npm run db:generate"
   },
   "dependencies": {
