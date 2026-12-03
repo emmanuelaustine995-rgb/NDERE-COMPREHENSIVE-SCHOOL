@@ -158,7 +158,19 @@ router.post("/class/share", reviewers, async (req, res, next) => {
     const shareStatuses = canApproveAndShare ? [LearnerReportStatus.SUBMITTED, LearnerReportStatus.APPROVED] : [LearnerReportStatus.APPROVED];
     const reports = await prisma.learnerReport.findMany({
       where: { classStreamId, academicYearId, termId, status: { in: shareStatuses }, student: { schoolId: req.user.schoolId, isActive: true } },
-      include: { student: { include: { guardians: { include: { guardian: { select: { firstName: true, lastName: true, phone: true } } } } } } }
+      include: {
+        student: {
+          include: {
+            guardians: {
+              include: {
+                guardian: {
+                  select: { firstName: true, lastName: true, phone: true }
+                }
+              }
+            }
+          }
+        }
+      }
     });
     if (!reports.length) return res.status(409).json({ error: "There are no submitted or approved reports ready to share. Class teachers must submit their reviews first." });
     const assessments = await prisma.assessment.findMany({
