@@ -43,13 +43,13 @@ router.get("/subjects",async(req,res,next)=>{try{
  await ensureSchoolSetup(prisma,req.user.schoolId);
  const level=Number(req.query.gradeLevel);
  const allowed=Number.isInteger(level)&&level>=1&&level<=9?learningAreasForGrade(level):null;
- const subjects=await prisma.subject.findMany({where:{schoolId:req.user.schoolId,...(allowed?{name:{in:allowed}}:{})},orderBy:{name:"asc"}});
+ const subjects=await prisma.subject.findMany({where:{schoolId:req.user.schoolId,...(allowed?{OR:[{name:{in:allowed}},{isCustom:true}]}:{})},orderBy:{name:"asc"}});
  res.json({subjects});
  }catch(e){next(e);}});
 router.post("/subjects",managerRoles,async(req,res,next)=>{try{
  const p=z.object({name:z.string().trim().min(2).max(100),code:z.string().trim().max(20).optional()}).safeParse(req.body);
  if(!p.success)return res.status(400).json({error:"Enter a subject name and optional code"});
- const subject=await prisma.subject.create({data:{schoolId:req.user.schoolId,name:p.data.name,code:p.data.code||null}});
+ const subject=await prisma.subject.create({data:{schoolId:req.user.schoolId,name:p.data.name,code:p.data.code||null,isCustom:true}});
  await prisma.auditLog.create({data:{schoolId:req.user.schoolId,userId:req.user.id,action:"SUBJECT_CREATED",entityType:"Subject",entityId:subject.id}});
  res.status(201).json({subject});
  }catch(e){if(e.code==="P2002")return res.status(409).json({error:"That subject already exists"});next(e);}});
