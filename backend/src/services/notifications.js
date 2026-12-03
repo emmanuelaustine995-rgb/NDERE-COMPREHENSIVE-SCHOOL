@@ -106,3 +106,25 @@ export async function sendSchoolEmailNotifications(recipients, subject, message)
   }
   return { recipients: unique.length, results };
 }
+
+
+export async function sendSchoolSmsNotification(phone, message) {
+  const recipient = normalizeKenyanPhone(phone);
+  if (!recipient || !message) return { channel: "sms", ok: false, error: "Invalid guardian phone number or message." };
+  const token = process.env.TALKSASA_API_KEY;
+  const url = process.env.TALKSASA_API_URL || TALK_SASA_DEFAULT_URL;
+  const sender = process.env.TALKSASA_SENDER_ID;
+  if (!token || !sender) return { channel: "sms", ok: false, error: "TalkSasa SMS credentials or sender ID are not configured." };
+  const legacy = url.includes("/api/v3/sms/send");
+  const body = legacy
+    ? { message: String(message).slice(0, 4000), recipient, sender_id: sender, type: "plain" }
+    : { message: String(message).slice(0, 4000), to: recipient, sender_id: sender };
+  try {
+    const payload = await postJson(url, token, body);
+    return { channel: "sms", ok: true, messageId: payload?.messageId || payload?.message_id || null };
+  } catch (error) {
+    const reason = String(error?.message || "SMS provider error").replace(/(?:Bearer\\s+)[A-Za-z0-9._-]+/gi, "Bearer [redacted]").slice(0, 220);
+    console.error("[notifications] SMS delivery failed:", reason);
+    return { channel: "sms", ok: false, error: reason };
+  }
+}
