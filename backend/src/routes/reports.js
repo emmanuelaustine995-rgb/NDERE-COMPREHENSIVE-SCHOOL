@@ -7,7 +7,7 @@ import { sendSchoolNotifications } from "../services/notifications.js";
 
 const router = Router();
 const prisma = new PrismaClient();
-const leaders = allowRoles(UserRole.HEADTEACHER, UserRole.DEPUTY_HEADTEACHER);
+const leaders = allowRoles(UserRole.HEADTEACHER, UserRole.DEPUTY_HEADTEACHER, UserRole.HOD);
 const reviewers = allowRoles(UserRole.HEADTEACHER, UserRole.DEPUTY_HEADTEACHER, UserRole.HOD, UserRole.CLASS_TEACHER, UserRole.TEACHER);
 router.use(requireAuth);
 
