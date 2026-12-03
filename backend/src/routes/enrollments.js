@@ -3,7 +3,7 @@ import { PrismaClient, UserRole, EnrollmentStatus } from "@prisma/client";
 import { z } from "zod";
 import { requireAuth, allowRoles } from "../middleware/auth.js";
 const router=Router(),prisma=new PrismaClient();
-const managers=allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.CLASS_TEACHER);
+const managers=allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.HOD,UserRole.CLASS_TEACHER);
 router.use(requireAuth);
 router.get("/",managers,async(req,res,next)=>{try{
  const yearId=String(req.query.academicYearId||"");
