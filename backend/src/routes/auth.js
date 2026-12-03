@@ -12,9 +12,10 @@ const prisma = new PrismaClient();
 const loginLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Too many login attempts. Please try again later." } });
 
 const loginSchema = z.object({
-  email: z.string().trim().email().max(254).transform(v => v.toLowerCase()),
+  identifier: z.string().trim().min(1).max(254).optional(),
+  email: z.string().trim().max(254).optional(),
   password: z.string().min(1).max(128)
-});
+}).refine(v => Boolean(v.identifier || v.email), { message: "Enter your username or email address" });
 const bootstrapSchema = z.object({
   schoolName: z.string().trim().min(3).max(160),
   county: z.string().trim().max(100).optional(),
@@ -43,7 +44,7 @@ router.post("/bootstrap", async (req, res, next) => {
       const school = await tx.school.create({ data: { name: data.schoolName, county: data.county || null } });
       const user = await tx.user.create({
         data: { schoolId: school.id, email: data.email, phone: data.phone || null, passwordHash: await bcrypt.hash(data.password, 12), firstName: data.firstName, lastName: data.lastName, role: UserRole.HEADTEACHER },
-        select: { id: true, schoolId: true, email: true, firstName: true, lastName: true, role: true }
+        select: { id: true, schoolId: true, email: true, username: true, firstName: true, lastName: true, role: true }
       });
       await tx.auditLog.create({ data: { schoolId: school.id, userId: user.id, action: "INITIAL_SCHOOL_SETUP", entityType: "School", entityId: school.id } });
       return { school, user };
@@ -108,13 +109,39 @@ router.post("/guardian-invitations/accept", guardianInviteLimit, async(req,res,n
  }
 });
 
+
+const staffActivationLimit = rateLimit({ windowMs: 60 * 60 * 1000, limit: 8, standardHeaders: "draft-7", legacyHeaders: false });
+router.post("/staff-invitations/accept", staffActivationLimit, async (req, res, next) => {
+  try {
+    const parsed = z.object({ token: z.string().min(30).max(200), password: z.string().min(12).max(128) }).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "Use a valid invitation and a password of at least 12 characters." });
+    const tokenHash = createHash("sha256").update(parsed.data.token).digest("hex");
+    const now = new Date();
+    const invite = await prisma.staffActivationToken.findFirst({ where: { tokenHash, usedAt: null, expiresAt: { gt: now } }, include: { user: true } });
+    if (!invite || invite.user.isActive) return res.status(400).json({ error: "This staff invitation is invalid, expired or already used. Ask the school office for a new invitation." });
+    const passwordHash = await bcrypt.hash(parsed.data.password, 12);
+    const activated = await prisma.$transaction(async tx => {
+      const claimed = await tx.staffActivationToken.updateMany({ where: { id: invite.id, usedAt: null, expiresAt: { gt: now } }, data: { usedAt: now } });
+      if (claimed.count !== 1) throw Object.assign(new Error("This invitation has already been used or expired"), { status: 409 });
+      const user = await tx.user.update({ where: { id: invite.userId }, data: { passwordHash, isActive: true }, select: { id: true, schoolId: true, email: true, username: true, firstName: true, lastName: true, role: true } });
+      await tx.auditLog.create({ data: { schoolId: user.schoolId, userId: user.id, action: "STAFF_ACCOUNT_ACTIVATED", entityType: "User", entityId: user.id } });
+      return user;
+    }, { isolationLevel: "Serializable" });
+    return res.status(200).json({ message: "Your staff account is active. Sign in with your school username and new password.", user: activated });
+  } catch (error) {
+    if (error.code === "P2034" || error.status) return res.status(error.status || 409).json({ error: error.message || "Invitation is already being accepted" });
+    next(error);
+  }
+});
+
 router.post("/login", loginLimit, async (req, res, next) => {
   try {
     const parsed = loginSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: "Enter a valid email and password" });
-    const user = await prisma.user.findUnique({ where: { email: parsed.data.email } });
-    if (!user || !user.isActive || !(await bcrypt.compare(parsed.data.password, user.passwordHash))) return res.status(401).json({ error: "Invalid email or password" });
-    const safeUser = { id: user.id, schoolId: user.schoolId, email: user.email, firstName: user.firstName, lastName: user.lastName, role: user.role };
+    const identifier = (parsed.data.identifier || parsed.data.email || "").trim().toLowerCase();
+    const user = await prisma.user.findFirst({ where: { OR: [{ username: identifier }, { email: identifier }] } });
+    if (!user || !user.isActive || !(await bcrypt.compare(parsed.data.password, user.passwordHash))) return res.status(401).json({ error: "Invalid username/email or password" });
+    const safeUser = { id: user.id, schoolId: user.schoolId, email: user.email, username: user.username, firstName: user.firstName, lastName: user.lastName, role: user.role };
     return res.json({ token: issueToken(user), expiresIn: 28800, user: safeUser });
   } catch (error) { next(error); }
 });
