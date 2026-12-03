@@ -312,6 +312,18 @@ function ReportsPage({token,user}) {
    {[[ "learnerStrengths","Strengths and achievements"],["areasForSupport","Areas requiring support and next steps"],["coreCompetencies","Core competencies"],["coreValues","Core values"],["communityServiceLearning","Community service learning participation"],["pertinentContemporaryIssues","Pertinent and contemporary issues (PCIs)"],["learnerConduct","Learner conduct and participation"]].map(([key,label])=><label className="notice-body-label" key={key}>{label}<textarea rows="2" maxLength="1500" value={cbcDetails[learner.id]?.[key]||""} onChange={e=>setCbcDetails(v=>({...v,[learner.id]:{...v[learner.id],[key]:e.target.value}}))} placeholder="Enter teacher observation or leave blank for N/A…"/></label>)}
    <label className="notice-body-label">Class teacher's overall comment<textarea required minLength={3} rows="3" maxLength="1500" value={comments[learner.id]||""} onChange={e=>setComments(v=>({...v,[learner.id]:e.target.value}))} placeholder="Describe the learner's progress, strengths and areas for support…"/></label>
    {manager&&<label className="notice-body-label">Headteacher remarks<textarea rows="2" maxLength="1500" value={headComments[learner.id]||""} onChange={e=>setHeadComments(v=>({...v,[learner.id]:e.target.value}))} placeholder="Final school leadership remarks…"/></label>}
+   <section className="cbc-report-details"><h3>Learner development summary</h3>
+    <p><strong>Strengths and achievements:</strong> {cbcDetails[learner.id]?.learnerStrengths||"N/A"}</p>
+    <p><strong>Areas for support:</strong> {cbcDetails[learner.id]?.areasForSupport||"N/A"}</p>
+    <p><strong>Core competencies:</strong> {cbcDetails[learner.id]?.coreCompetencies||"N/A"}</p>
+    <p><strong>Core values:</strong> {cbcDetails[learner.id]?.coreValues||"N/A"}</p>
+    <p><strong>Community service learning:</strong> {cbcDetails[learner.id]?.communityServiceLearning||"N/A"}</p>
+    <p><strong>Pertinent and contemporary issues (PCIs):</strong> {cbcDetails[learner.id]?.pertinentContemporaryIssues||"N/A"}</p>
+    <p><strong>Conduct and participation:</strong> {cbcDetails[learner.id]?.learnerConduct||"N/A"}</p>
+    <p><strong>Attendance:</strong> Present {attendance[learner.id]?.present??0} · Absent {attendance[learner.id]?.absent??0}</p>
+    <p><strong>Class teacher comment:</strong> {comments[learner.id]||"N/A"}</p>
+    <p><strong>School leadership remarks:</strong> {headComments[learner.id]||"N/A"}</p>
+   </section>
    <div className="form-actions">
     {learner.report&&<>{!manager&&!["APPROVED","RELEASED"].includes(learner.report.status)&&<button className="primary-action" disabled={busy||!classTeacherIds.has(filters.classStreamId)} onClick={()=>action("class-review",learner.report.id,{classTeacherComment:comments[learner.id]||"",attendancePresent:Number(attendance[learner.id]?.present||0),attendanceAbsent:Number(attendance[learner.id]?.absent||0),...(cbcDetails[learner.id]||{})})}>Submit class review</button>}
     {manager&&learner.report.status==="SUBMITTED"&&<><button className="secondary-action" disabled={busy} onClick={()=>action("class-review",learner.report.id,{classTeacherComment:comments[learner.id]||"",attendancePresent:Number(attendance[learner.id]?.present||0),attendanceAbsent:Number(attendance[learner.id]?.absent||0),...(cbcDetails[learner.id]||{})})}>Update review</button><button className="primary-action" disabled={busy} onClick={()=>action("approve",learner.report.id,{headteacherComment:headComments[learner.id]||""})}>Approve report</button></>}
