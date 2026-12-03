@@ -1,3 +1,4 @@
+import { sendBrevoEmail } from "./email.js";
 const TALK_SASA_DEFAULT_URL = "https://bulksms.talksasa.com/api/v3/sms/send";
 const FLARE_SEND_DEFAULT_URL = "https://api.flaresend.com/send-message";
 
@@ -78,5 +79,29 @@ export async function sendSchoolNotifications(phones, message) {
   const results = [];
   // Sequential sends avoid bursts against low-volume school messaging plans.
   for (const phone of unique) results.push(await sendSchoolNotification(phone, message));
+  return { recipients: unique.length, results };
+}
+
+
+export async function sendSchoolEmailNotifications(recipients, subject, message) {
+  const unique = [...new Map((recipients || [])
+    .filter(x => x?.email && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(String(x.email)))
+    .map(x => [String(x.email).toLowerCase(), { email: String(x.email).toLowerCase(), name: x.name || "" }])).values()];
+  const results = [];
+  for (const recipient of unique) {
+    try {
+      const sent = await sendBrevoEmail({
+        to: recipient.email,
+        name: recipient.name,
+        subject,
+        textContent: message,
+        htmlContent: "<p>" + String(message).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\\n/g, "<br>") + "</p>"
+      });
+      results.push({ email: recipient.email, ok: true, messageId: sent.messageId || null });
+    } catch (error) {
+      console.error("[notifications] email delivery failed:", String(error?.message || "provider error").slice(0, 220));
+      results.push({ email: recipient.email, ok: false, error: String(error?.message || "provider error").slice(0, 220) });
+    }
+  }
   return { recipients: unique.length, results };
 }
