@@ -6,6 +6,7 @@ import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import { PrismaClient, UserRole } from "@prisma/client";
 import { requireAuth } from "../middleware/auth.js";
+import { sendBrevoEmail } from "../services/email.js";
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -130,6 +131,61 @@ router.post("/staff-invitations/accept", staffActivationLimit, async (req, res, 
     return res.status(200).json({ message: "Your staff account is active.", token: issueToken(activated), expiresIn: 28800, user: activated });
   } catch (error) {
     if (error.code === "P2034" || error.status) return res.status(error.status || 409).json({ error: error.message || "Invitation is already being accepted" });
+    next(error);
+  }
+});
+
+
+const passwordResetLimit = rateLimit({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: "draft-7", legacyHeaders: false });
+router.post("/password-reset/request", passwordResetLimit, async (req, res, next) => {
+  try {
+    const parsed = z.object({ email: z.string().trim().email().max(254) }).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "Enter a valid email address." });
+    const email = parsed.data.email.toLowerCase();
+    const user = await prisma.user.findFirst({ where: { email, isActive: true }, select: { id: true, schoolId: true, firstName: true, lastName: true, email: true } });
+    // Always return the same response so the endpoint cannot be used to discover registered email addresses.
+    if (user) {
+      const rawToken = randomBytes(32).toString("base64url");
+      const tokenHash = createHash("sha256").update(rawToken).digest("hex");
+      const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
+      await prisma.$transaction(async tx => {
+        await tx.passwordResetToken.updateMany({ where: { userId: user.id, usedAt: null }, data: { usedAt: new Date() } });
+        await tx.passwordResetToken.create({ data: { userId: user.id, tokenHash, expiresAt } });
+        await tx.auditLog.create({ data: { schoolId: user.schoolId, userId: user.id, action: "PASSWORD_RESET_REQUESTED", entityType: "User", entityId: user.id } });
+      });
+      const baseUrl = (process.env.FRONTEND_URL || "https://nderecomprehensive.name.ng").replace(/\/$/, "");
+      const resetUrl = baseUrl + "/#resetPassword=" + encodeURIComponent(rawToken);
+      await sendBrevoEmail({
+        to: user.email,
+        name: user.firstName + " " + user.lastName,
+        subject: "Reset your NDERE school portal password",
+        textContent: "A password reset was requested for your NDERE school portal account. Open this link within 30 minutes to choose a new password: " + resetUrl + "\n\nIf you did not request this, you can ignore this email.",
+        htmlContent: '<p>Hello ' + user.firstName.replace(/[&<>"]/g, "") + ',</p><p>A password reset was requested for your NDERE school portal account.</p><p><a href="' + resetUrl + '">Reset my password</a></p><p>This link expires in 30 minutes and can only be used once. If you did not request this, ignore this email.</p>'
+      });
+    }
+    return res.json({ message: "If an active account uses that email address, a password reset link has been sent. Please check your inbox and spam folder." });
+  } catch (error) { next(error); }
+});
+
+router.post("/password-reset/complete", passwordResetLimit, async (req, res, next) => {
+  try {
+    const parsed = z.object({ token: z.string().min(30).max(200), newPassword: z.string().min(12).max(128) }).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "The reset link or new password is invalid. Use at least 12 characters." });
+    const now = new Date();
+    const tokenHash = createHash("sha256").update(parsed.data.token).digest("hex");
+    const reset = await prisma.passwordResetToken.findFirst({ where: { tokenHash, usedAt: null, expiresAt: { gt: now } }, include: { user: true } });
+    if (!reset || !reset.user.isActive) return res.status(400).json({ error: "This password reset link is invalid, expired or already used. Request a new link." });
+    const passwordHash = await bcrypt.hash(parsed.data.newPassword, 12);
+    await prisma.$transaction(async tx => {
+      const claimed = await tx.passwordResetToken.updateMany({ where: { id: reset.id, usedAt: null, expiresAt: { gt: now } }, data: { usedAt: now } });
+      if (claimed.count !== 1) throw Object.assign(new Error("This password reset link has already been used or expired. Request a new link."), { status: 409 });
+      await tx.user.update({ where: { id: reset.userId }, data: { passwordHash } });
+      await tx.passwordResetToken.updateMany({ where: { userId: reset.userId, usedAt: null }, data: { usedAt: now } });
+      await tx.auditLog.create({ data: { schoolId: reset.user.schoolId, userId: reset.userId, action: "PASSWORD_RESET_COMPLETED", entityType: "User", entityId: reset.userId } });
+    }, { isolationLevel: "Serializable" });
+    return res.json({ message: "Your password has been reset. You can now sign in with your new password." });
+  } catch (error) {
+    if (error.code === "P2034" || error.status) return res.status(error.status || 409).json({ error: error.message || "Please request a new reset link." });
     next(error);
   }
 });
