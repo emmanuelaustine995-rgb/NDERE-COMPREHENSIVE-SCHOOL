@@ -16,9 +16,14 @@ async function postJson(url, token, body) {
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(12000)
   });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok || payload?.success === false) {
-    throw new Error(`Provider returned HTTP ${response.status}`);
+  const raw = await response.text();
+  let payload = {};
+  try { payload = raw ? JSON.parse(raw) : {}; } catch { payload = { message: raw.slice(0, 300) }; }
+  const rejected = payload?.success === false || payload?.status === false ||
+    (payload?.responseCode && !["0200", "200", "0"].includes(String(payload.responseCode)));
+  if (!response.ok || rejected) {
+    const detail = String(payload?.message || payload?.error || payload?.responseMessage || payload?.responseCode || "request rejected").slice(0, 180);
+    throw new Error(`Provider HTTP ${response.status}: ${detail}`);
   }
   return payload;
 }
@@ -61,8 +66,9 @@ export async function sendSchoolNotification(phone, message) {
   const results = settled.map((item, index) => {
     if (item.status === "fulfilled") return item.value;
     const channel = jobs.length === 2 ? (index === 0 ? "sms" : "whatsapp") : (smsToken && smsSender ? "sms" : "whatsapp");
-    console.error(`[notifications] ${channel} delivery failed: ${item.reason?.message || "provider error"}`);
-    return { channel, ok: false };
+    const reason = String(item.reason?.message || "provider error").replace(/(?:Bearer\\s+)[A-Za-z0-9._-]+/gi, "Bearer [redacted]").slice(0, 220);
+    console.error(`[notifications] ${channel} delivery failed: ${reason}`);
+    return { channel, ok: false, error: reason };
   });
   return { recipient, results };
 }
