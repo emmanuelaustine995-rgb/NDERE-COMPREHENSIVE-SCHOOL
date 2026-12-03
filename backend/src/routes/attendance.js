@@ -3,7 +3,7 @@ import { PrismaClient, UserRole, AttendanceStatus, EnrollmentStatus } from "@pri
 import { z } from "zod";
 import { requireAuth, allowRoles } from "../middleware/auth.js";
 const router=Router(),prisma=new PrismaClient();
-const staff=allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.CLASS_TEACHER,UserRole.TEACHER);
+const staff=allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.HOD,UserRole.CLASS_TEACHER,UserRole.TEACHER);
 router.use(requireAuth);
 const dateSchema=z.string().date();
 router.get("/",staff,async(req,res,next)=>{try{
@@ -20,7 +20,7 @@ router.get("/",staff,async(req,res,next)=>{try{
  const records=await prisma.attendance.findMany({where:{classStreamId:stream.id,date:new Date(d.date+"T00:00:00.000Z"),session:d.session,student:{schoolId:req.user.schoolId}},select:{studentId:true,status:true}});
  res.json({classStream:stream,date:d.date,session:d.session,learners:enrollments.map(e=>({...e.student,status:records.find(a=>a.studentId===e.student.id)?.status||null}))});
  }catch(e){next(e);}});
-router.post("/bulk",allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.CLASS_TEACHER,UserRole.TEACHER),async(req,res,next)=>{try{
+router.post("/bulk",allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.HOD,UserRole.CLASS_TEACHER,UserRole.TEACHER),async(req,res,next)=>{try{
  const p=z.object({classStreamId:z.string().min(1),academicYearId:z.string().min(1),date:dateSchema,session:z.string().trim().min(1).max(20).default("FULL_DAY"),records:z.array(z.object({studentId:z.string().min(1),status:z.nativeEnum(AttendanceStatus)})).min(1).max(100)}).safeParse(req.body);
  if(!p.success)return res.status(400).json({error:"Provide a valid class, date and attendance list"});
  const d=p.data,ids=d.records.map(r=>r.studentId);
