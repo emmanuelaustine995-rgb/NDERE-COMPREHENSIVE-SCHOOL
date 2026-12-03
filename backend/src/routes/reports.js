@@ -160,7 +160,7 @@ router.post("/class/share", reviewers, async (req, res, next) => {
       where: { classStreamId, academicYearId, termId, status: { in: shareStatuses }, student: { schoolId: req.user.schoolId, isActive: true } },
       include: { student: { include: { guardians: { include: { guardian: { select: { firstName: true, lastName: true, phone: true } } } } } }
     });
-    if (!reports.length) return res.status(409).json({ error: "There are no approved reports ready to share. Submit and approve the class reports first." });
+    if (!reports.length) return res.status(409).json({ error: "There are no submitted or approved reports ready to share. Class teachers must submit their reviews first." });
     const assessments = await prisma.assessment.findMany({
       where: { classStreamId, academicYearId, termId, submittedAt: { not: null } },
       include: { subject: { select: { name: true } }, results: { select: { studentId: true, score: true, achievement: true } } },
