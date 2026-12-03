@@ -451,7 +451,7 @@ function LearningHubPage({token,user}) {
 }
 function TeachingHubPage({token,user}) {
  const [tab,setTab]=useState("Staff");
- const leaders=["HEADTEACHER","DEPUTY_HEADTEACHER"].includes(user?.role);
+ const leaders=["HEADTEACHER","DEPUTY_HEADTEACHER","HOD"].includes(user?.role);
  const tabs=leaders?["Staff","Class & subject allocation","Timetable","Guardians","Audit"]:["My timetable"];
  return <div className="module-page teaching-hub"><div className="hub-tabs">{tabs.map(x=><button key={x} className={tab===x?"selected":""} onClick={()=>setTab(x)}>{x}</button>)}</div>
  {tab==="Staff"&&<StaffPage token={token} user={user}/>}
@@ -492,7 +492,7 @@ export default function App(){
    .catch(()=>{sessionStorage.removeItem("ndere_session");setSession("");setUser(null);})
    .finally(()=>setChecking(false));
  },[session]);
- useEffect(()=>{if(user?.role==="PARENT")setActive("My Children");else if(user?.role==="BURSAR")setActive("Finance");else if(user?.role==="HOD")setActive("Learners");else if(["TEACHER","CLASS_TEACHER"].includes(user?.role))setActive("My Class");else if(["LIBRARIAN","STOREKEEPER"].includes(user?.role))setActive("Workspace");},[user]);
+ useEffect(()=>{if(user?.role==="PARENT")setActive("My Children");else if(user?.role==="BURSAR")setActive("Finance");else if(user?.role==="HOD")setActive("Overview");else if(["TEACHER","CLASS_TEACHER"].includes(user?.role))setActive("My Class");else if(["LIBRARIAN","STOREKEEPER"].includes(user?.role))setActive("Workspace");},[user]);
  if(checking) return <div className="auth-screen"><div className="auth-loading">Opening secure school workspace…</div></div>;
  if(!session||!user) return <SignIn onSignedIn={data=>{setSession(data.token);setUser(data.user);}}/>;
  const signOut=()=>{sessionStorage.removeItem("ndere_session");setSession("");setUser(null);};
@@ -500,7 +500,7 @@ export default function App(){
   <aside className={`sidebar ${menuOpen?"sidebar-open":""}`}>
    <div className="brand"><div className="brand-mark"><School size={25}/></div><div><strong>NDERE</strong><span>COMPREHENSIVE SCHOOL</span></div></div>
    <div className="school-switch"><i/>Public School<ChevronDown size={15}/></div>
-   <nav>{nav.filter(([label])=>({HEADTEACHER:["Overview","Learners","Learning","Attendance","Finance","Teaching","Student Leaders","Notice","Reports"],DEPUTY_HEADTEACHER:["Overview","Learners","Learning","Attendance","Finance","Teaching","Student Leaders","Notice","Reports"],HOD:["Learners","Learning","Student Leaders","Notice","Reports"],BURSAR:["Overview","Finance","Reports"],TEACHER:["My Class","Learning","Attendance","Reports","Teaching","Notice"],CLASS_TEACHER:["My Class","Learning","Attendance","Reports","Teaching","Notice"],PARENT:["My Children","Notice"],LIBRARIAN:["Workspace"],STOREKEEPER:["Workspace"],STUDENT:["Workspace"]}[user.role]||[]).includes(label)).map(([label,Icon,section])=><div key={label}>{section&&<p className="nav-section">{section}</p>}<button className={`nav-link ${active===label?"active":""}`} onClick={()=>{setActive(label);setMenuOpen(false)}}><Icon size={18}/><span>{label}</span></button></div>)}</nav>
+   <nav>{nav.filter(([label])=>({HEADTEACHER:["Overview","Learners","Learning","Attendance","Finance","Teaching","Student Leaders","Notice","Reports"],DEPUTY_HEADTEACHER:["Overview","Learners","Learning","Attendance","Finance","Teaching","Student Leaders","Notice","Reports"],HOD:["Overview","Learners","Learning","Attendance","Finance","Teaching","Student Leaders","Notice","Reports"],BURSAR:["Overview","Finance","Reports"],TEACHER:["My Class","Learning","Attendance","Reports","Teaching","Notice"],CLASS_TEACHER:["My Class","Learning","Attendance","Reports","Teaching","Notice"],PARENT:["My Children","Notice"],LIBRARIAN:["Workspace"],STOREKEEPER:["Workspace"],STUDENT:["Workspace"]}[user.role]||[]).includes(label)).map(([label,Icon,section])=><div key={label}>{section&&<p className="nav-section">{section}</p>}<button className={`nav-link ${active===label?"active":""}`} onClick={()=>{setActive(label);setMenuOpen(false)}}><Icon size={18}/><span>{label}</span></button></div>)}</nav>
    <div className="sidebar-bottom"><div className="secure-note"><ShieldCheck size={17}/>Secure school workspace</div><button className="profile-mini profile-button" onClick={signOut} title="Sign out"><div className="avatar">{user.firstName?.[0]||"A"}</div><div><strong>{user.firstName} {user.lastName}</strong><span>{user.role?.replaceAll("_"," ")}</span></div><span className="signout-label">Sign out</span></button></div>
   </aside>
   <main className="main-area"><header className="topbar"><button className="icon-button mobile-menu" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Toggle navigation"><Menu/></button><div className="breadcrumb">School workspace <span>/</span><strong>{active}</strong></div><div className="top-actions"><div className="top-avatar" title={user.firstName+" "+user.lastName}>{user.firstName?.[0]||"A"}</div></div></header>
