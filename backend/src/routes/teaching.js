@@ -6,7 +6,7 @@ import { learningAreasForGrade } from "../services/schoolSetup.js";
 
 const router = Router();
 const prisma = new PrismaClient();
-const leaders = allowRoles(UserRole.HEADTEACHER, UserRole.DEPUTY_HEADTEACHER);
+const leaders = allowRoles(UserRole.HEADTEACHER, UserRole.DEPUTY_HEADTEACHER, UserRole.HOD);
 const teachers = allowRoles(UserRole.HEADTEACHER, UserRole.DEPUTY_HEADTEACHER, UserRole.TEACHER, UserRole.CLASS_TEACHER);
 router.use(requireAuth);
 
@@ -76,6 +76,9 @@ router.post("/class-teachers", leaders, async (req, res, next) => {
       prisma.academicYear.findFirst({ where: { id: d.academicYearId, schoolId: req.user.schoolId } })
     ]);
     if (!teacher || !stream || !year) return res.status(404).json({ error: "One or more selected records do not belong to this school or are inactive." });
+    const existingForTeacher = await prisma.classTeacherAssignment.findMany({ where: { teacherProfileId: d.teacherProfileId, academicYearId: d.academicYearId, classStreamId: { not: d.classStreamId }, teacherProfile: { user: { schoolId: req.user.schoolId } } }, select: { id: true } });
+    const alreadyAssignedToThisClass = await prisma.classTeacherAssignment.findFirst({ where: { teacherProfileId: d.teacherProfileId, academicYearId: d.academicYearId, classStreamId: d.classStreamId } });
+    if (!alreadyAssignedToThisClass && existingForTeacher.length >= 3) return res.status(409).json({ error: "A teacher can be a class teacher for a maximum of three classes in one academic year. Choose another teacher or remove an existing allocation." });
     const allocation = await prisma.classTeacherAssignment.upsert({
       where: { classStreamId_academicYearId: { classStreamId: d.classStreamId, academicYearId: d.academicYearId } },
       create: d, update: { teacherProfileId: d.teacherProfileId },
