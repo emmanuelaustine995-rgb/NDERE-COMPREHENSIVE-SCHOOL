@@ -145,6 +145,7 @@ model Student {
   feeAccounts    FeeAccount[]
   feeCharges     FeeCharge[]
   payments       Payment[]
+  leadershipAppointments StudentLeadership[]
 
   @@unique([schoolId, admissionNumber])
   @@index([schoolId, lastName, firstName])
@@ -218,6 +219,7 @@ model AcademicYear {
   classTeacherAssignments ClassTeacherAssignment[]
   timetableEntries TimetableEntry[]
   termReports LearnerReport[]
+  studentLeaders StudentLeadership[]
 
   @@unique([schoolId, name])
 }
@@ -514,4 +516,23 @@ model StaffActivationToken {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, expiresAt])
+}
+
+
+model StudentLeadership {
+  id             String       @id @default(cuid())
+  schoolId       String
+  studentId      String
+  academicYearId String
+  position       String
+  appointedAt    DateTime     @default(now())
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  school         School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  student        Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  academicYear   AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, academicYearId, position])
+  @@index([schoolId, academicYearId, isActive])
 }
