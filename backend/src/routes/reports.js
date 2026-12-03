@@ -2,6 +2,7 @@ import { Router } from "express";
 import { PrismaClient, UserRole, LearnerReportStatus } from "@prisma/client";
 import { z } from "zod";
 import { requireAuth, allowRoles } from "../middleware/auth.js";
+import { learningAreasForGrade } from "../services/schoolSetup.js";
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -52,6 +53,8 @@ router.get("/class", reviewers, async (req, res, next) => {
     ]);
     const reports = await prisma.learnerReport.findMany({ where: { classStreamId: stream.id, academicYearId: year.id, termId: term.id }, include: { student: { select: { id: true, admissionNumber: true, firstName: true, middleName: true, lastName: true } } } });
     const assessments = allAssessments;
+    const curriculumNames = learningAreasForGrade(stream.grade.level);
+    const curriculumSubjects = await prisma.subject.findMany({ where: { schoolId: req.user.schoolId, name: { in: curriculumNames } }, orderBy: { name: "asc" }, select: { id: true, name: true } });
     const reportMap = new Map((visibleSubjectIds ? [] : reports).map(x => [x.studentId, x]));
     const attendanceMap = new Map();
     for (const item of attendanceGroups) { const current = attendanceMap.get(item.studentId) || { present: 0, absent: 0 }; if (item.status === "PRESENT" || item.status === "LATE") current.present += item._count._all; if (item.status === "ABSENT") current.absent += item._count._all; attendanceMap.set(item.studentId, current); }
@@ -64,7 +67,7 @@ router.get("/class", reviewers, async (req, res, next) => {
       return { ...e.student, report: reportMap.get(e.studentId) || null, attendance: attendanceMap.get(e.studentId) || { present: 0, absent: 0 }, assessmentResults: learnerAssessments, completedAssessments: completed, totalAssessments: assessments.length, missingAssessments: Math.max(0, assessments.length - completed) };
     });
     const school = await prisma.school.findUnique({ where: { id: req.user.schoolId }, select: { name: true, county: true } });
-    res.json({ school, class: { id: stream.id, name: stream.name, grade: stream.grade.name, label: stream.grade.name + " · " + stream.name }, academicYear: year, term, classTeacher: classTeacher ? [classTeacher.teacherProfile.user.firstName, classTeacher.teacherProfile.user.lastName].join(" ") : null, assessments: assessments.map(a => ({ id: a.id, title: a.title, subject: a.subject.name, kind: a.kind })), learners });
+    res.json({ school, subjects: curriculumSubjects, class: { id: stream.id, name: stream.name, grade: stream.grade.name, label: stream.grade.name + " · " + stream.name }, academicYear: year, term, classTeacher: classTeacher ? [classTeacher.teacherProfile.user.firstName, classTeacher.teacherProfile.user.lastName].join(" ") : null, assessments: assessments.map(a => ({ id: a.id, title: a.title, subject: a.subject.name, kind: a.kind })), learners });
   } catch (error) { next(error); }
 });
 
