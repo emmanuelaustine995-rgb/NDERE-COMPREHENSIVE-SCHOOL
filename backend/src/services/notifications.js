@@ -67,7 +67,7 @@ export async function sendSchoolNotification(phone, message) {
   const results = settled.map((item, index) => {
     if (item.status === "fulfilled") return item.value;
     const channel = jobs.length === 2 ? (index === 0 ? "sms" : "whatsapp") : (smsToken && smsSender ? "sms" : "whatsapp");
-    const reason = String(item.reason?.message || "provider error").replace(/(?:Bearer\\s+)[A-Za-z0-9._-]+/gi, "Bearer [redacted]").slice(0, 220);
+    const reason = String(item.reason?.message || "provider error").replace(/(?:Bearer\s+)[A-Za-z0-9._-]+/gi, "Bearer [redacted]").slice(0, 220);
     console.error(`[notifications] ${channel} delivery failed: ${reason}`);
     return { channel, ok: false, error: reason };
   });
@@ -85,7 +85,7 @@ export async function sendSchoolNotifications(phones, message) {
 
 export async function sendSchoolEmailNotifications(recipients, subject, message) {
   const unique = [...new Map((recipients || [])
-    .filter(x => x?.email && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(String(x.email)))
+    .filter(x => x?.email && /^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(String(x.email)))
     .map(x => [String(x.email).toLowerCase(), { email: String(x.email).toLowerCase(), name: x.name || "" }])).values()];
   const results = [];
   for (const recipient of unique) {
@@ -95,7 +95,7 @@ export async function sendSchoolEmailNotifications(recipients, subject, message)
         name: recipient.name,
         subject,
         textContent: message,
-        htmlContent: "<p>" + String(message).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\\n/g, "<br>") + "</p>"
+        htmlContent: "<p>" + String(message).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>") + "</p>"
       });
       results.push({ email: recipient.email, ok: true, messageId: sent.messageId || null });
     } catch (error) {
