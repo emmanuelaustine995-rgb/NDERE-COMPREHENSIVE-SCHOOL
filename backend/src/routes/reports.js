@@ -3,7 +3,7 @@ import { PrismaClient, UserRole, LearnerReportStatus } from "@prisma/client";
 import { z } from "zod";
 import { requireAuth, allowRoles } from "../middleware/auth.js";
 import { learningAreasForGrade } from "../services/schoolSetup.js";
-import { sendSchoolNotifications, sendSchoolNotification } from "../services/notifications.js";
+import { sendSchoolNotifications, sendSchoolSmsNotification } from "../services/notifications.js";
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -204,11 +204,11 @@ router.post("/class/share", reviewers, async (req, res, next) => {
       ].filter(Boolean).join("\n").slice(0, 4000);
       await prisma.learnerReport.update({ where: { id: report.id }, data: { status: LearnerReportStatus.RELEASED, releasedAt: new Date() } });
       const sent = [];
-      for (const phone of guardianPhones) sent.push({ phone, ...(await sendSchoolNotification(phone, message)) });
+      for (const phone of guardianPhones) sent.push({ phone, ...(await sendSchoolSmsNotification(phone, message)) });
       delivery.push({ learner: fullName, admissionNumber: student.admissionNumber, guardianCount: guardianPhones.length, sent });
       await prisma.auditLog.create({ data: { schoolId: req.user.schoolId, userId: req.user.id, action: "CLASS_LEARNER_REPORT_SHARED", entityType: "LearnerReport", entityId: report.id, details: { guardianCount: guardianPhones.length, classStreamId, termId } } });
     }
-    const notified = delivery.filter(x => x.sent.some(s => s.results?.some(r => r.ok))).length;
+    const notified = delivery.filter(x => x.sent.some(s => s.ok)).length;
     res.json({ message: "Approved reports released individually. Each linked guardian was sent only their learner's report summary.", learners: delivery.length, notified, delivery });
   } catch (error) { next(error); }
 });
