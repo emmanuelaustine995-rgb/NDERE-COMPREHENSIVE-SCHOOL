@@ -58,7 +58,7 @@ router.get("/class", reviewers, async (req, res, next) => {
     const learners = enrollments.map(e => {
       const learnerAssessments = assessments.map(a => {
         const result = a.results.find(r => r.studentId === e.studentId);
-        return { assessmentId: a.id, title: a.title, subject: a.subject.name, kind: a.kind, score: result?.score === null || result?.score === undefined ? null : Number(result.score), achievement: result?.achievement || null, teacherComment: result?.teacherComment || null, teacherName: [a.createdBy.firstName, a.createdBy.lastName].join(" ") };
+        return { assessmentId: a.id, title: a.title, subject: a.subject.name, kind: a.kind, score: result?.score === null || result?.score === undefined ? null : Number(result.score), maxScore: a.maxScore === null || a.maxScore === undefined ? null : Number(a.maxScore), achievement: result?.achievement || null, teacherComment: result?.teacherComment || null, teacherName: [a.createdBy.firstName, a.createdBy.lastName].join(" ") };
       });
       const completed = learnerAssessments.filter(x => x.score !== null || x.achievement || x.teacherComment).length;
       return { ...e.student, report: reportMap.get(e.studentId) || null, attendance: attendanceMap.get(e.studentId) || { present: 0, absent: 0 }, assessmentResults: learnerAssessments, completedAssessments: completed, totalAssessments: assessments.length, missingAssessments: Math.max(0, assessments.length - completed) };
