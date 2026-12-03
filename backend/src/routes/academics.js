@@ -37,8 +37,8 @@ router.post("/years",allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER
  res.status(201).json({year});
  }catch(e){if(e.code==="P2002")return res.status(409).json({error:"That academic year already exists"});next(e);}});
 
-const managerRoles=allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER);
-const teachingRoles=allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.CLASS_TEACHER,UserRole.TEACHER);
+const managerRoles=allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.HOD);
+const teachingRoles=allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER,UserRole.HOD,UserRole.CLASS_TEACHER,UserRole.TEACHER);
 router.get("/subjects",async(req,res,next)=>{try{
  await ensureSchoolSetup(prisma,req.user.schoolId);
  const level=Number(req.query.gradeLevel);
@@ -66,7 +66,7 @@ router.post("/terms",managerRoles,async(req,res,next)=>{try{
  }catch(e){if(e.code==="P2002")return res.status(409).json({error:"That term already exists in this academic year"});next(e);}});
 router.get("/assessments",teachingRoles,async(req,res,next)=>{try{
  const where={classStream:{grade:{schoolId:req.user.schoolId}}};
- if([UserRole.TEACHER,UserRole.CLASS_TEACHER].includes(req.user.role)){const profile=await prisma.teacherProfile.findUnique({where:{userId:req.user.id}});const assignments=profile?await prisma.teacherAssignment.findMany({where:{teacherProfileId:profile.id},select:{classStreamId:true,subjectId:true,academicYearId:true}}):[];where.OR=assignments.map(x=>({classStreamId:x.classStreamId,subjectId:x.subjectId,academicYearId:x.academicYearId}));}
+ if([UserRole.TEACHER,UserRole.CLASS_TEACHER,UserRole.HOD].includes(req.user.role)){const profile=await prisma.teacherProfile.findUnique({where:{userId:req.user.id}});const assignments=profile?await prisma.teacherAssignment.findMany({where:{teacherProfileId:profile.id},select:{classStreamId:true,subjectId:true,academicYearId:true}}):[];where.OR=assignments.map(x=>({classStreamId:x.classStreamId,subjectId:x.subjectId,academicYearId:x.academicYearId}));}
  const assessments=await prisma.assessment.findMany({where,orderBy:{assessmentDate:"desc"},take:100,include:{subject:{select:{name:true,code:true}},classStream:{select:{name:true,grade:{select:{name:true}}}},academicYear:{select:{name:true}},term:{select:{name:true}},_count:{select:{results:true}}}});
  res.json({assessments});
  }catch(e){next(e);}});
