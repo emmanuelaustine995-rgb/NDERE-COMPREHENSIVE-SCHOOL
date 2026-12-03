@@ -1,22 +1,19 @@
 const RELIGION = ["Christian Religious Education", "Islamic Religious Education", "Hindu Religious Education"];
 const LANGUAGES = ["Indigenous Language"];
 const FOREIGN_LANGUAGES = ["Arabic", "Mandarin", "French", "German"];
-const LOWER = [
-  "English", "Kiswahili", "Mathematical Activities", "Environmental Activities",
-  "Creative Activities", ...LANGUAGES
-];
-const UPPER = [
-  "English", "Kiswahili", "Mathematics", "Agriculture & Nutrition", "Social Studies",
-  "Creative Activities", "Science & Technology", ...LANGUAGES, ...FOREIGN_LANGUAGES
-];
-const JUNIOR = [
-  "Agriculture", "Pre-Technical Studies", "Creative Arts and Sports", "Integrated Science",
-  "Social Studies", "Mathematics", "English", "Kiswahili", ...LANGUAGES, ...FOREIGN_LANGUAGES
-];
+const PREPRIMARY = ["Language Activities", "Mathematical Activities", "Environmental Activities", "Psychomotor and Creative Activities", "Religious Education Activities"];
+const LOWER = ["English", "Kiswahili", "Mathematical Activities", "Environmental Activities", "Creative Activities", ...LANGUAGES];
+const UPPER = ["English", "Kiswahili", "Mathematics", "Agriculture & Nutrition", "Social Studies", "Creative Activities", "Science & Technology", ...LANGUAGES, ...FOREIGN_LANGUAGES];
+const JUNIOR = ["Agriculture", "Pre-Technical Studies", "Creative Arts and Sports", "Integrated Science", "Social Studies", "Mathematics", "English", "Kiswahili", ...LANGUAGES, ...FOREIGN_LANGUAGES];
 
 export function learningAreasForGrade(level) {
+  if (level <= 0) return [...PREPRIMARY];
   const core = level <= 3 ? LOWER : level <= 6 ? UPPER : JUNIOR;
   return [...core, ...RELIGION];
+}
+
+export function gradeLabel(level) {
+  return ({ "-2": "Playgroup", "-1": "PP1", "0": "PP2" })[String(level)] || ("Grade " + level);
 }
 
 function utcDate(year, month, day) {
@@ -24,19 +21,20 @@ function utcDate(year, month, day) {
 }
 
 /**
- * Creates the school's standard Kenyan Grades 1–9 structure and the current
+ * Creates Playgroup, PP1, PP2 and Grades 1–9 and the current
  * calendar year/terms on demand. Safe to call repeatedly.
  */
 export async function ensureSchoolSetup(prisma, schoolId, now = new Date()) {
   const yearNumber = Number(new Intl.DateTimeFormat("en-KE", { timeZone: "Africa/Nairobi", year: "numeric" }).format(now));
   const yearName = String(yearNumber);
-  const allAreas = [...new Set(Array.from({ length: 9 }, (_, i) => learningAreasForGrade(i + 1)).flat())];
+  const schoolLevels = [-2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+  const allAreas = [...new Set(schoolLevels.flatMap(learningAreasForGrade))];
   const [existingGrades, existingSubjects, currentYear] = await Promise.all([
     prisma.grade.findMany({ where: { schoolId }, select: { id: true, level: true, streams: { select: { name: true } } } }),
     prisma.subject.findMany({ where: { schoolId }, select: { name: true } }),
     prisma.academicYear.findFirst({ where: { schoolId, isCurrent: true }, include: { _count: { select: { terms: true } } } })
   ]);
-  const levelsReady = Array.from({ length: 9 }, (_, i) => i + 1).every((level) =>
+  const levelsReady = schoolLevels.every((level) =>
     existingGrades.some((grade) => grade.level === level && grade.streams.some((stream) => stream.name === "A"))
   );
   const subjectsReady = allAreas.every((name) => existingSubjects.some((subject) => subject.name === name));
@@ -45,11 +43,11 @@ export async function ensureSchoolSetup(prisma, schoolId, now = new Date()) {
   }
   return prisma.$transaction(async (tx) => {
     const grades = [];
-    for (let level = 1; level <= 9; level += 1) {
+    for (const level of schoolLevels) {
       const grade = await tx.grade.upsert({
         where: { schoolId_level: { schoolId, level } },
-        create: { schoolId, level, name: `Grade ${level}` },
-        update: { name: `Grade ${level}` }
+        create: { schoolId, level, name: gradeLabel(level) },
+        update: { name: gradeLabel(level) }
       });
       grades.push(grade);
       // Every grade starts with one standard class. Additional streams are
