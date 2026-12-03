@@ -55,10 +55,9 @@ router.get("/class", reviewers, async (req, res, next) => {
     const reports = await prisma.learnerReport.findMany({ where: { classStreamId: stream.id, academicYearId: year.id, termId: term.id }, include: { student: { select: { id: true, admissionNumber: true, firstName: true, middleName: true, lastName: true } } } });
     const assessments = allAssessments;
     const curriculumNames = learningAreasForGrade(stream.grade.level);
-    const curriculumSubjects = await prisma.subject.findMany({ where: { schoolId: req.user.schoolId, name: { in: curriculumNames } }, orderBy: { name: "asc" }, select: { id: true, name: true } });
-    // Include every learning area with a submitted assessment this term, including approved custom subjects.
-    const reportSubjectMap = new Map(curriculumSubjects.map(subject => [subject.id, subject]));
-    for (const assessment of assessments) reportSubjectMap.set(assessment.subject.id, assessment.subject);
+    // Always show every grade-specific curriculum learning area, even when no mark has been entered.
+    const reportSubjectMap = new Map(curriculumNames.map(name => [name, { id: "curriculum:" + name, name }]));
+    for (const assessment of assessments) reportSubjectMap.set(assessment.subject.name, assessment.subject);
     const reportSubjects = [...reportSubjectMap.values()].sort((a, b) => a.name.localeCompare(b.name));
     const reportMap = new Map((visibleSubjectIds ? [] : reports).map(x => [x.studentId, x]));
     const attendanceMap = new Map();
