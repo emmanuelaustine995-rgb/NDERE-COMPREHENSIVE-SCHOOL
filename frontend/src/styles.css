@@ -296,3 +296,23 @@ body{background:var(--nd-canvas);color:var(--nd-ink)}
 .auth-school-brand small{font-size:8px;letter-spacing:1.5px;color:#a18145;margin-top:9px;font-weight:800}
 .kicd-powered{margin:14px 0 0;text-align:center;color:#71849a;font-size:9px;line-height:1.5;font-weight:600}
 @media(max-width:420px){.ministry-emblem{width:65px;height:65px;flex-basis:65px}.ministry-wordmark strong{font-size:12px}.ministry-wordmark span{font-size:7px}.ministry-wordmark small{font-size:6px}.auth-school-brand strong{font-size:23px}}
+
+/* CBC learner report visual identity and grade-band colour system */
+.report-print{--report-accent:#2f8a69;border-top:5px solid var(--report-accent);padding:22px}
+.report-band-lower-primary{--report-accent:#2f8a69}
+.report-band-upper-primary{--report-accent:#3477b8}
+.report-band-junior{--report-accent:#7655a6}
+.report-ministry-heading{display:flex;align-items:center;justify-content:center;gap:13px;text-align:left;margin:0 auto 12px;padding-bottom:12px;border-bottom:1px solid #e5eaf0}
+.report-ministry-seal{display:block;width:70px;height:70px;object-fit:contain;flex:0 0 70px}
+.report-ministry-heading span,.report-ministry-heading strong,.report-ministry-heading small{display:block}
+.report-ministry-heading span{font-size:8px;letter-spacing:1.7px;color:#68798c;font-weight:800}
+.report-ministry-heading strong{font:800 14px Manrope,sans-serif;color:#17334f;margin:4px 0}
+.report-ministry-heading small{font-size:8px;letter-spacing:1px;color:var(--report-accent);font-weight:800}
+.report-school-heading{text-align:center;border-bottom:3px solid var(--report-accent);padding:8px;margin-bottom:16px}
+.report-school-heading h1{font:800 19px Manrope,sans-serif;color:#17334f;margin:0}
+.report-school-heading p{font-size:9px;letter-spacing:1px;color:#71849a;margin:5px 0 0}
+.report-colour-rule{height:5px;margin:15px 0;background:var(--report-accent);border-radius:5px}
+.report-print .learner-table th{background:color-mix(in srgb,var(--report-accent) 11%,white);color:#344b63}
+.report-print .progress-label{border-left:3px solid var(--report-accent)}
+.report-print .report-identity>.panel-heading h2{color:#17334f}
+@media print{.report-print{border-top:5px solid var(--report-accent)!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}.report-ministry-seal{width:62px;height:62px}}
