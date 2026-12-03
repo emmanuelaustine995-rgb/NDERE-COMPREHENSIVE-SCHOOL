@@ -3,6 +3,7 @@ import {z} from "zod";
 import {PrismaClient,UserRole} from "@prisma/client";
 import {requireAuth,allowRoles} from "../middleware/auth.js";
 import { ensureSchoolSetup, learningAreasForGrade } from "../services/schoolSetup.js";
+import { sendSchoolNotifications } from "../services/notifications.js";
 const router=Router(),prisma=new PrismaClient();router.use(requireAuth);
 router.post("/streams",allowRoles(UserRole.HEADTEACHER,UserRole.DEPUTY_HEADTEACHER),async(req,res,next)=>{try{
  const parsed=z.object({gradeLevel:z.number().int().min(-2).max(9),name:z.string().trim().min(1).max(30)}).safeParse(req.body);
@@ -151,6 +152,12 @@ router.post("/assessments/:id/publish",allowRoles(UserRole.HEADTEACHER,UserRole.
  const publishedAt=new Date();
  const updated=await prisma.assessment.update({where:{id:assessment.id},data:{publishedAt}});
  await prisma.auditLog.create({data:{schoolId:req.user.schoolId,userId:req.user.id,action:"CBC_ASSESSMENT_PUBLISHED",entityType:"Assessment",entityId:assessment.id,details:{publishedAt:publishedAt.toISOString(),resultCount:assessment._count.results}}});
- res.json({message:"Assessment published. Its approved results are now visible to linked guardians.",assessment:{id:updated.id,publishedAt:updated.publishedAt}});
+ const links=await prisma.studentGuardian.findMany({where:{student:{schoolId:req.user.schoolId,enrollments:{some:{classStreamId:assessment.classStreamId,academicYearId:assessment.academicYearId,status:"ACTIVE"}}}},select:{guardian:{select:{phone:true}}}});
+ const phones=links.map(x=>x.guardian.phone);
+ const classInfo=await prisma.classStream.findUnique({where:{id:assessment.classStreamId},include:{grade:{select:{name:true}}}});
+ const subject=await prisma.subject.findUnique({where:{id:assessment.subjectId},select:{name:true}});
+ const portal=process.env.FRONTEND_URL||"https://ndere-school-web.onrender.com";
+ void sendSchoolNotifications(phones,"NDERE COMPREHENSIVE SCHOOL: Assessment results for "+(classInfo?.grade.name||"your class")+" "+(classInfo?.name||"")+" in "+(subject?.name||"a learning area")+" have been published. Sign in to the parent portal: "+portal);
+ res.json({message:"Assessment published. SMS and WhatsApp notifications are being sent to linked guardians where configured.",assessment:{id:updated.id,publishedAt:updated.publishedAt}});
  }catch(e){next(e);}});
 export default router;
