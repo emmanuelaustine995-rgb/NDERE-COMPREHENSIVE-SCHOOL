@@ -316,3 +316,41 @@ body{background:var(--nd-canvas);color:var(--nd-ink)}
 .report-print .progress-label{border-left:3px solid var(--report-accent)}
 .report-print .report-identity>.panel-heading h2{color:#17334f}
 @media print{.report-print{border-top:5px solid var(--report-accent)!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}.report-ministry-seal{width:62px;height:62px}}
+
+
+/* Refined CBC reports: warm cream paper with restrained grade accents */
+.report-print{
+  --report-accent:#a99a78;
+  background:#fffdf7!important;
+  color:#403d35;
+  border:1px solid #e9e1d2!important;
+  border-top:3px solid var(--report-accent)!important;
+  box-shadow:0 8px 24px rgba(83,69,45,.055)!important;
+}
+.report-band-lower-primary{--report-accent:#9eaa91}
+.report-band-upper-primary{--report-accent:#9aa9b5}
+.report-band-junior{--report-accent:#aa9eae}
+.report-ministry-heading{border-bottom:1px solid #e9e2d6}
+.report-ministry-heading span{color:#827b6d}
+.report-ministry-heading strong{color:#393a35}
+.report-ministry-heading small{color:#827b6d}
+.report-school-heading{
+  border-bottom:1px solid color-mix(in srgb,var(--report-accent) 65%,#e9e1d2);
+  background:#faf7ef;
+  border-radius:5px;
+}
+.report-school-heading h1{color:#393a35}
+.report-school-heading p{color:#817968}
+.report-colour-rule{height:2px;background:var(--report-accent);opacity:.7}
+.report-print .learner-table th{
+  background:#f2eee4!important;
+  color:#5b5549!important;
+}
+.report-print .learner-table td{color:#514d44}
+.report-print .progress-label{border-left:2px solid var(--report-accent);background:#f6f2e9;color:#665f52}
+.report-print .panel,
+.report-print .module-form{background:#fffdf7!important;border-color:#e9e1d2!important;box-shadow:none!important}
+@media print{
+  .report-print{background:#fffdf7!important;border-top:3px solid var(--report-accent)!important}
+  .report-school-heading,.report-print .learner-table th{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}
