@@ -252,6 +252,7 @@ model Subject {
   schoolId String
   name     String
   code     String?
+  isCustom Boolean @default(false)
   school   School @relation(fields: [schoolId], references: [id])
   assessments Assessment[]
   assignments TeacherAssignment[]
