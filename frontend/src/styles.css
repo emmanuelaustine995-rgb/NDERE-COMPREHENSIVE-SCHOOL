@@ -279,3 +279,20 @@ body{background:var(--nd-canvas);color:var(--nd-ink)}
   .module-page{animation:none}
   .panel,.module-form,.notice-card,.term-summary-card,.grade-card,.primary-action,.secondary-action,.nav-link{transition:none}
 }
+
+/* Login identity: national emblem and school identity */
+.auth-card{position:relative;overflow:hidden}
+.auth-brand{display:flex;flex-direction:column;align-items:center;gap:18px;margin-bottom:27px;text-align:center}
+.ministry-identity{width:100%;display:flex;align-items:center;justify-content:center;gap:13px;padding:2px 0 14px;border-bottom:1px solid #e8edf2}
+.ministry-emblem{display:block;width:76px;height:76px;object-fit:contain;flex:0 0 76px}
+.ministry-wordmark{text-align:left;display:flex;flex-direction:column;gap:4px}
+.ministry-wordmark span{font-size:8px;letter-spacing:1.7px;font-weight:800;color:#64758a}
+.ministry-wordmark strong{font:800 14px Manrope,sans-serif;letter-spacing:.3px;color:#17334f}
+.ministry-wordmark small{font-size:7px;letter-spacing:1.1px;color:#8a99a9}
+.auth-brand-divider{display:none}
+.auth-school-brand{display:flex;flex-direction:column;align-items:center}
+.auth-school-brand strong{font:800 25px Manrope,sans-serif;letter-spacing:3px;color:#17334f}
+.auth-school-brand span{font-size:10px;letter-spacing:1.8px;color:#617990;margin-top:4px;font-weight:700}
+.auth-school-brand small{font-size:8px;letter-spacing:1.5px;color:#a18145;margin-top:9px;font-weight:800}
+.kicd-powered{margin:14px 0 0;text-align:center;color:#71849a;font-size:9px;line-height:1.5;font-weight:600}
+@media(max-width:420px){.ministry-emblem{width:65px;height:65px;flex-basis:65px}.ministry-wordmark strong{font-size:12px}.ministry-wordmark span{font-size:7px}.ministry-wordmark small{font-size:6px}.auth-school-brand strong{font-size:23px}}
