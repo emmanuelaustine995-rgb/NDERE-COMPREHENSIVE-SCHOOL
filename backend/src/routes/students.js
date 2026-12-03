@@ -40,7 +40,7 @@ router.get("/",canViewDirectory,async(req,res,next)=>{try{
    prisma.teacherAssignment.findMany({where:{teacherProfileId:profile.id,academicYearId:year.id},select:{classStreamId:true}}),
    prisma.classTeacherAssignment.findMany({where:{teacherProfileId:profile.id,academicYearId:year.id},select:{classStreamId:true}})
   ]):[[],[]];
-  const classIds=[...new Set([...assignments,...classTeacherAssignments].map(x=>x.classStreamId))];
+  const classIds=[...new Set([...assignments,...classTeacherAssignments].map(x=>x.classStreamId))].filter(id=>!classStreamId||id===classStreamId);
   where.enrollments={some:{status:"ACTIVE",academicYearId:year?.id||"__none__",classStreamId:{in:classIds}}};
  }
  const [students,total]=await Promise.all([prisma.student.findMany({where,orderBy:[{lastName:"asc"},{firstName:"asc"}],skip:(page-1)*pageSize,take:pageSize,select:{id:true,admissionNumber:true,firstName:true,middleName:true,lastName:true,admissionDate:true,isActive:true,guardians:{select:{isPrimary:true,guardian:{select:{id:true,firstName:true,lastName:true,phone:true,email:true,relationship:true,user:{select:{id:true}}}}}},enrollments:{where:{status:"ACTIVE"},take:1,select:{classStream:{select:{id:true,name:true,grade:{select:{name:true,level:true}}}}}}}}),prisma.student.count({where})]);
