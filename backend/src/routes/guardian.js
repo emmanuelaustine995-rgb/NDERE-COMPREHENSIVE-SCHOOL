@@ -1,6 +1,7 @@
 import {Router} from "express";
 import {PrismaClient,UserRole,PaymentStatus} from "@prisma/client";
 import {requireAuth,allowRoles} from "../middleware/auth.js";
+import { learningAreasForGrade } from "../services/schoolSetup.js";
 const router=Router(),prisma=new PrismaClient();
 router.use(requireAuth,allowRoles(UserRole.PARENT));
 router.get("/children",async(req,res,next)=>{try{
@@ -21,7 +22,7 @@ router.get("/children",async(req,res,next)=>{try{
   }}
  });
  const ids=links.map(x=>x.student.id);
- const releasedReports=ids.length?await prisma.learnerReport.findMany({where:{studentId:{in:ids},status:"RELEASED"},include:{term:{select:{name:true}},academicYear:{select:{name:true}},classStream:{include:{grade:{select:{name:true}}}}},orderBy:{releasedAt:"desc"}}):[];
+ const releasedReports=ids.length?await prisma.learnerReport.findMany({where:{studentId:{in:ids},status:"RELEASED"},include:{term:{select:{name:true}},academicYear:{select:{name:true}},classStream:{include:{grade:{select:{name:true,level:true}}}}},orderBy:{releasedAt:"desc"}}):[];
  const reportResults=releasedReports.length?await prisma.assessmentResult.findMany({where:{studentId:{in:ids},assessment:{submittedAt:{not:null},OR:releasedReports.map(r=>({classStreamId:r.classStreamId,academicYearId:r.academicYearId,termId:r.termId}))}},include:{assessment:{include:{subject:{select:{name:true}},term:{select:{name:true}},createdBy:{select:{firstName:true,lastName:true}}}}}}):[];
  const [chargeTotals,paymentTotals]=ids.length?await Promise.all([
   prisma.feeCharge.groupBy({by:["studentId"],where:{studentId:{in:ids}},_sum:{amount:true}}),
@@ -34,7 +35,7 @@ router.get("/children",async(req,res,next)=>{try{
   const charged=chargedByStudent.get(student.id)||0;
   const paid=paidByStudent.get(student.id)||0;
   const enrollment=student.enrollments[0];
-  const reports=releasedReports.filter(r=>r.studentId===student.id).map(r=>({id:r.id,term:r.term.name,academicYear:r.academicYear.name,className:r.classStream.grade.name+" "+r.classStream.name,classTeacherComment:r.classTeacherComment,headteacherComment:r.headteacherComment,attendancePresent:r.attendancePresent,attendanceAbsent:r.attendanceAbsent,releasedAt:r.releasedAt,subjects:reportResults.filter(x=>x.studentId===student.id&&x.assessment.academicYearId===r.academicYearId&&x.assessment.termId===r.termId).map(x=>({subject:x.assessment.subject.name,assessment:x.assessment.title,score:x.score===null?null:Number(x.score),achievement:x.achievement,teacherComment:x.teacherComment,teacherName:[x.assessment.createdBy.firstName,x.assessment.createdBy.lastName].join(" ")}))}));
+  const reports=releasedReports.filter(r=>r.studentId===student.id).map(r=>{const entries=reportResults.filter(x=>x.studentId===student.id&&x.assessment.academicYearId===r.academicYearId&&x.assessment.termId===r.termId);const names=[...new Set([...learningAreasForGrade(r.classStream.grade.level),...entries.map(x=>x.assessment.subject.name)])];const subjects=names.flatMap(name=>{const matching=entries.filter(x=>x.assessment.subject.name===name);return matching.length?matching.map(x=>({subject:name,assessment:x.assessment.title,score:x.score===null?null:Number(x.score),achievement:x.achievement,teacherComment:x.teacherComment,teacherName:[x.assessment.createdBy.firstName,x.assessment.createdBy.lastName].join(" ")})):[{subject:name,assessment:"N/A",score:null,achievement:"N/A",teacherComment:"N/A",teacherName:"N/A"}];});return {id:r.id,term:r.term.name,academicYear:r.academicYear.name,className:r.classStream.grade.name+" "+r.classStream.name,classTeacherComment:r.classTeacherComment,headteacherComment:r.headteacherComment,learnerStrengths:r.learnerStrengths,areasForSupport:r.areasForSupport,coreCompetencies:r.coreCompetencies,coreValues:r.coreValues,communityServiceLearning:r.communityServiceLearning,pertinentContemporaryIssues:r.pertinentContemporaryIssues,learnerConduct:r.learnerConduct,attendancePresent:r.attendancePresent,attendanceAbsent:r.attendanceAbsent,releasedAt:r.releasedAt,subjects};});
   return {id:student.id,admissionNumber:student.admissionNumber,name:[student.firstName,student.middleName,student.lastName].filter(Boolean).join(" "),isPrimary,className:enrollment?enrollment.classStream.grade.name+" "+enrollment.classStream.name:null,academicYear:enrollment?.academicYear.name||null,attendance:student.attendance,progress:student.assessmentResults.map(x=>({score:x.score===null?null:Number(x.score),achievement:x.achievement,teacherComment:x.teacherComment,title:x.assessment.title,kind:x.assessment.kind,date:x.assessment.assessmentDate,maxScore:x.assessment.maxScore===null?null:Number(x.assessment.maxScore),subject:x.assessment.subject.name,term:x.assessment.term?.name||null})),reports,finance:{charged,paid,balance:Math.max(0,charged-paid),credit:Math.max(0,paid-charged),charges:student.feeCharges,payments:student.payments}};
  });
  res.json({children});
