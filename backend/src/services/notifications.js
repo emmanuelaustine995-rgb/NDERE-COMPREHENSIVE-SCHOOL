@@ -43,7 +43,7 @@ export async function sendSchoolNotification(phone, message) {
   const smsUrl = process.env.TALKSASA_API_URL || TALK_SASA_DEFAULT_URL;
   const smsSender = process.env.TALKSASA_SENDER_ID;
   if (smsToken && smsSender) {
-    const legacyTalkSasa = /\\/api\\/v3\\/sms\\/send(?:$|\\?)/i.test(smsUrl);
+    const legacyTalkSasa = smsUrl.includes("/api/v3/sms/send");
     const smsBody = legacyTalkSasa
       ? { message: String(message).slice(0, 4000), recipient, sender_id: smsSender, type: "plain" }
       : { message: String(message).slice(0, 4000), to: recipient, sender_id: smsSender };
@@ -86,7 +86,7 @@ export async function sendSchoolNotifications(phones, message) {
 
 export async function sendSchoolEmailNotifications(recipients, subject, message) {
   const unique = [...new Map((recipients || [])
-    .filter(x => x?.email && /^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(String(x.email)))
+    .filter(x => x?.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(x.email)))
     .map(x => [String(x.email).toLowerCase(), { email: String(x.email).toLowerCase(), name: x.name || "" }])).values()];
   const results = [];
   for (const recipient of unique) {
