@@ -83,7 +83,10 @@ function SignIn({ onSignedIn }) {
   {!activation&&!resetToken&&(forgotMode?<button type="button" className="secondary-action" disabled={busy} onClick={()=>{setForgotMode(false);setError("");setNotice("");}}>Back to sign in</button>:<button type="button" className="secondary-action" disabled={busy} onClick={()=>{setError("");setNotice("");setSetupMode(!setupMode);}}>{setupMode?"Back to sign in":"First-time school setup"}</button>)}
   {resetToken&&<button type="button" className="secondary-action" disabled={busy} onClick={()=>{window.history.replaceState({},document.title,window.location.pathname);window.location.reload();}}>Back to sign in</button>}
   <p className="auth-foot"><ShieldCheck size={15}/> {setupMode?"One-time setup. Only the first administrator can be created.":"Access is restricted to authorised school users."}</p>
-   <p className="kicd-powered">Competency-Based Education • Kenya</p>
+   <div className="login-kicd-footer">
+    <img src="https://oer.kec.ac.ke/wp-content/uploads/revslider/o/1/275582237c32ccafcbaed527c646ff84.webp" alt="Kenya Institute of Curriculum Development logo" />
+    <p>© Kenya Institute of Curriculum Development (KICD), 2026</p>
+   </div>
  </form></div>;
 }
 function StudentsPage({token,user}) {
